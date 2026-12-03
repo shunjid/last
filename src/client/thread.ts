@@ -1,3 +1,4 @@
+import { isAgentTool } from "@/lib/tools";
 import type {
   Block,
   EffortLevel,
@@ -139,10 +140,6 @@ function pushDivider(
   run.produced.push({ divider: { detail, id: localId("div"), label, tone }, type: "divider" });
 }
 
-function isTaskTool(name: string) {
-  return name === "Task" || name === "Agent";
-}
-
 export function isThinking(run: RunState): boolean {
   const turn = run.current;
   if (!turn) return false;
@@ -181,7 +178,7 @@ export function applyFrame(run: RunState, frame: StreamFrame): void {
         });
         run.toolMap.set(id, position);
         run.indexMap.set(frame.index, position);
-        if (isTaskTool(name)) run.taskPos = position;
+        if (isAgentTool(name)) run.taskPos = position;
         return;
       }
       const block: Block =
@@ -241,7 +238,7 @@ export function applyFrame(run: RunState, frame: StreamFrame): void {
           streaming: false,
         });
         run.toolMap.set(frame.id, next);
-        if (isTaskTool(frame.name)) run.taskPos = next;
+        if (isAgentTool(frame.name)) run.taskPos = next;
         return;
       }
       const block = run.current?.blocks[position];

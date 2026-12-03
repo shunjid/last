@@ -62,7 +62,7 @@ function StatsRow({ stats }: { stats: ResultStats }) {
   );
 }
 
-function renderItem(item: ThreadItem) {
+export function renderItem(item: ThreadItem) {
   if (item.type === "turn") return <TurnBubble key={item.turn.id} turn={item.turn} />;
   if (item.type === "task") return <TaskCard key={item.task.id} task={item.task} />;
   return (

@@ -3,6 +3,7 @@
 import IconButton from "@mui/material/IconButton";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { Agents, seedAgents, useAgentFeed } from "@/client/agents";
 import { AUTO_EFFORT, useEffortPref, useModelPref } from "@/client/prefs";
 import { RunsHere } from "@/client/runs-here";
 import { SessionIdentity } from "@/client/session-identity";
@@ -25,6 +26,8 @@ import {
 } from "@/lib/types";
 import type { SessionSummary } from "@/lib/types";
 
+import { AgentDrawer } from "./agent-drawer";
+import { AgentsStrip } from "./agents-strip";
 import { ChatHeader } from "./chat-header";
 import styles from "./chat-pane.module.css";
 import { Composer, PENDING_SCOPE_PREFIX } from "./composer";
@@ -244,11 +247,43 @@ export function ChatPane({
   const sideItems = useSideQuestions(sideSessionId);
   const [sideOpen, setSideOpen] = useState(false);
 
+  const [agentOpen, setAgentOpen] = useState<string | null>(null);
+  const agents = useAgentFeed(sideSessionId);
+  const detailAgents = detail?.agents;
+  useEffect(() => {
+    if (sideSessionId) seedAgents(sideSessionId, detailAgents);
+  }, [detailAgents, sideSessionId]);
+  const agentsActive = busy || serverBusy || terminalBusy || view.activity !== null;
+
+  const openSide = useCallback(() => {
+    setAgentOpen(null);
+    setSideOpen(true);
+  }, []);
+
+  const openAgent = useCallback((agentId: string) => {
+    setSideOpen(false);
+    setAgentOpen(agentId);
+  }, []);
+
+  const closeAgent = useCallback(() => setAgentOpen(null), []);
+
+  const agentsContext = useMemo(
+    () => ({
+      active: agentsActive,
+      agents,
+      byToolUseId: new Map(
+        agents.flatMap((agent) => (agent.toolUseId ? [[agent.toolUseId, agent] as const] : [])),
+      ),
+      open: openAgent,
+    }),
+    [agents, agentsActive, openAgent],
+  );
+
   const askOnSide =
     sideSessionId && (view.phase === "running" || serverBusy)
       ? (question: string) => {
           askSide(sideSessionId, question);
-          setSideOpen(true);
+          openSide();
         }
       : undefined;
 
@@ -266,117 +301,129 @@ export function ChatPane({
   };
 
   return (
-    <div className={styles.pane}>
-      <main
-        className={`${styles.main} ${sidebarHidden ? styles.edge : ""} ${fresh ? "" : styles.overlay} ${away ? styles.away : ""}`}
-        ref={mainRef}
-      >
-        <div className={styles.top} onFocus={showBars} ref={topRef}>
-          <ChatHeader
-            attention={attention}
-            branch={branch}
-            busy={busy}
-            contextStats={view.contextStats}
-            cwd={cwd}
-            home={home}
-            cardsView={cardsView}
-            onOpenFind={fresh ? undefined : openFind}
-            onToggleCards={
-              phone && !fresh
-                ? () => {
-                    setFindOpen(false);
-                    setCardsOn(!cardsView);
-                  }
-                : undefined
-            }
-            onOpenPalette={onOpenPalette}
-            onOpenSideQuestions={
-              !sideOpen && sideItems.length > 0 ? () => setSideOpen(true) : undefined
-            }
-            onToggleSidebar={onToggleSidebar}
-            sessionId={target.sessionId ?? detail?.sessionId ?? null}
-            sidebarHidden={sidebarHidden}
-            title={title}
-          />
-        </div>
+    <Agents.Provider value={agentsContext}>
+      <div className={styles.pane}>
+        <main
+          className={`${styles.main} ${sidebarHidden ? styles.edge : ""} ${fresh ? "" : styles.overlay} ${away ? styles.away : ""}`}
+          ref={mainRef}
+        >
+          <div className={styles.top} onFocus={showBars} ref={topRef}>
+            <ChatHeader
+              attention={attention}
+              branch={branch}
+              busy={busy}
+              contextStats={view.contextStats}
+              cwd={cwd}
+              home={home}
+              cardsView={cardsView}
+              onOpenFind={fresh ? undefined : openFind}
+              onToggleCards={
+                phone && !fresh
+                  ? () => {
+                      setFindOpen(false);
+                      setCardsOn(!cardsView);
+                    }
+                  : undefined
+              }
+              onOpenPalette={onOpenPalette}
+              onOpenSideQuestions={!sideOpen && sideItems.length > 0 ? openSide : undefined}
+              onToggleSidebar={onToggleSidebar}
+              sessionId={target.sessionId ?? detail?.sessionId ?? null}
+              sidebarHidden={sidebarHidden}
+              title={title}
+            />
+          </div>
 
-        {questionAsk && (
-          <QuestionModal
-            ask={questionAsk}
-            onSubmit={(outcome) => void decideQuestion(questionAsk, outcome)}
+          {questionAsk && (
+            <QuestionModal
+              ask={questionAsk}
+              onSubmit={(outcome) => void decideQuestion(questionAsk, outcome)}
+            />
+          )}
+
+          {fresh ? (
+            <EmptyState cwd={cwd} home={home} onPick={(prompt) => void send(prompt, options)} />
+          ) : (
+            <SessionIdentity.Provider value={identity}>
+              <RunsHere.Provider value={stoppable}>
+                <ThreadView
+                  cards={cardsView && !findOpen}
+                  findInputRef={findInputRef}
+                  findOpen={findOpen}
+                  loading={loading}
+                  onCloseFind={() => setFindOpen(false)}
+                  onDecide={(ask, decision, scope) => void decide(ask, decision, scope)}
+                  onHideBars={sheet ? hideBars : undefined}
+                  onRetry={view.canRetry ? retry : undefined}
+                  onShowBars={showBars}
+                  onStop={() => void stop()}
+                  view={{ ...view, error: view.error ?? loadError }}
+                />
+              </RunsHere.Provider>
+            </SessionIdentity.Provider>
+          )}
+
+          <div className={styles.bottom} onFocus={showBars} ref={bottomRef}>
+            {!fresh && <AgentsStrip active={agentsActive} agents={agents} onOpen={openAgent} />}
+            <Composer
+              busy={stoppable || terminalBusy}
+              disabled={loading}
+              effort={effort ?? AUTO_EFFORT}
+              effortLevels={effortLevels}
+              inputRef={composerRef}
+              mode={mode}
+              model={model}
+              models={modelList}
+              onEffortChange={pickEffort}
+              onModeChange={pickMode}
+              onModelChange={pickModel}
+              onQueue={(prompt, images) => enqueue(prompt, options, images)}
+              onSend={(prompt, images) => void send(prompt, options, images)}
+              onSendNow={canSendNow ? (id) => void sendNow(id) : undefined}
+              onSendPromptNow={
+                canSendNow
+                  ? (prompt, images) => void sendPromptNow(prompt, options, images)
+                  : undefined
+              }
+              onSideQuestion={askOnSide}
+              onUnqueue={unqueue}
+              owner={terminalBusy ? "terminal" : "local"}
+              placeholder={
+                target.sessionId ? "Reply to this session…" : "Ask Claude to work in this folder…"
+              }
+              queue={queue}
+              scope={scope}
+              sendingNow={sendingNow}
+            />
+          </div>
+
+          {away && (
+            <IconButton aria-label="Write a reply" className={styles.compose} onClick={compose}>
+              <IconPen />
+            </IconButton>
+          )}
+        </main>
+
+        {sideOpen && (
+          <SideQuestions
+            items={sideItems}
+            onAsk={askOnSide}
+            onClose={closeSide}
+            onPromote={promoteSide}
           />
         )}
 
-        {fresh ? (
-          <EmptyState cwd={cwd} home={home} onPick={(prompt) => void send(prompt, options)} />
-        ) : (
-          <SessionIdentity.Provider value={identity}>
-            <RunsHere.Provider value={stoppable}>
-              <ThreadView
-                cards={cardsView && !findOpen}
-                findInputRef={findInputRef}
-                findOpen={findOpen}
-                loading={loading}
-                onCloseFind={() => setFindOpen(false)}
-                onDecide={(ask, decision, scope) => void decide(ask, decision, scope)}
-                onHideBars={sheet ? hideBars : undefined}
-                onRetry={view.canRetry ? retry : undefined}
-                onShowBars={showBars}
-                onStop={() => void stop()}
-                view={{ ...view, error: view.error ?? loadError }}
-              />
-            </RunsHere.Provider>
-          </SessionIdentity.Provider>
-        )}
-
-        <div className={styles.bottom} onFocus={showBars} ref={bottomRef}>
-          <Composer
-            busy={stoppable || terminalBusy}
-            disabled={loading}
-            effort={effort ?? AUTO_EFFORT}
-            effortLevels={effortLevels}
-            inputRef={composerRef}
-            mode={mode}
-            model={model}
-            models={modelList}
-            onEffortChange={pickEffort}
-            onModeChange={pickMode}
-            onModelChange={pickModel}
-            onQueue={(prompt, images) => enqueue(prompt, options, images)}
-            onSend={(prompt, images) => void send(prompt, options, images)}
-            onSendNow={canSendNow ? (id) => void sendNow(id) : undefined}
-            onSendPromptNow={
-              canSendNow
-                ? (prompt, images) => void sendPromptNow(prompt, options, images)
-                : undefined
-            }
-            onSideQuestion={askOnSide}
-            onUnqueue={unqueue}
-            owner={terminalBusy ? "terminal" : "local"}
-            placeholder={
-              target.sessionId ? "Reply to this session…" : "Ask Claude to work in this folder…"
-            }
-            queue={queue}
-            scope={scope}
-            sendingNow={sendingNow}
+        {agentOpen && sideSessionId && (
+          <AgentDrawer
+            active={agentsActive}
+            agentId={agentOpen}
+            agents={agents}
+            onClose={closeAgent}
+            onSelect={openAgent}
+            sessionId={sideSessionId}
           />
-        </div>
-
-        {away && (
-          <IconButton aria-label="Write a reply" className={styles.compose} onClick={compose}>
-            <IconPen />
-          </IconButton>
         )}
-      </main>
-
-      {sideOpen && (
-        <SideQuestions
-          items={sideItems}
-          onAsk={askOnSide}
-          onClose={closeSide}
-          onPromote={promoteSide}
-        />
-      )}
-    </div>
+      </div>
+    </Agents.Provider>
   );
 }

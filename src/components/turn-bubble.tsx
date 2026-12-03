@@ -10,6 +10,7 @@ import { OpenCards } from "@/client/open-cards";
 import { useCopy } from "@/client/use-copy";
 import { PHONE_QUERY, useMediaQuery } from "@/client/use-media-query";
 import { answerCards } from "@/lib/cards";
+import { isAgentTool } from "@/lib/tools";
 import type { Block, Turn } from "@/lib/types";
 
 import { IconCheck, IconCopy, IconFileLines, IconImage } from "./icons";
@@ -46,7 +47,7 @@ function segmentBlocks(blocks: Block[], liveIndex: number | null): Segment[] {
   };
 
   blocks.forEach((block, index) => {
-    if (block.kind === "tool" && block.name !== "AskUserQuestion") {
+    if (block.kind === "tool" && block.name !== "AskUserQuestion" && !isAgentTool(block.name)) {
       if (run.length === 0) runStart = index;
       run.push(block);
       return;
