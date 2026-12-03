@@ -79,6 +79,10 @@ function shortServer(server: string): string {
   return useful.length > 0 ? useful[useful.length - 1] : server;
 }
 
+export function isAgentTool(name: string): boolean {
+  return name === "Agent" || name === "Task";
+}
+
 export function toolDisplayName(name: string): string {
   const match = MCP_NAME.exec(name);
   if (!match) return name;

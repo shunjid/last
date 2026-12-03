@@ -145,7 +145,35 @@ export type SessionDetail = {
   effort: EffortLevel | null;
   model: string | null;
   pulse: SessionPulse | null;
+  agents: AgentSummary[];
 };
+
+export type AgentSummary = {
+  id: string;
+  toolUseId: string | null;
+  description: string;
+  agentType: string | null;
+  model: string | null;
+  depth: number;
+  parentId: string | null;
+  finished: boolean;
+  stopped: boolean;
+  toolCount: number;
+  tokens: number;
+  lastAction: string | null;
+  lastAt: number | null;
+  startedAt: number | null;
+  updatedAt: number;
+};
+
+export type AgentThread = {
+  items: ThreadItem[];
+  summary: AgentSummary;
+  totalTurns: number;
+  truncated: boolean;
+};
+
+export type AgentFrame = { t: "agents"; agents: AgentSummary[] } | { t: "ping" };
 
 export type ThreadOp =
   | { op: "add"; item: ThreadItem }

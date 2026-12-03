@@ -30,10 +30,12 @@ const state: WatcherState =
 const REARM_MS = 5_000;
 
 const TRANSCRIPT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jsonl$/i;
+const SESSION = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function sessionIdFor(relative: string | null): string | null {
   if (!relative) return null;
   const parts = relative.split(path.sep);
+  if (parts.length === 4 && parts[2] === "subagents" && SESSION.test(parts[1])) return parts[1];
   if (parts.length !== 2) return null;
   if (!TRANSCRIPT.test(parts[1])) return null;
   return parts[1].slice(0, -6);

@@ -1,0 +1,243 @@
+.root {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: 440px;
+  height: 100%;
+  min-height: 0;
+  padding-right: env(safe-area-inset-right, 0px);
+  border-left: 1px solid var(--last-border-secondary);
+  background: var(--last-surface-low);
+}
+
+@media (max-width: 900px) {
+  .root {
+    position: fixed;
+    inset: 0 0 0 auto;
+    z-index: var(--last-z-drawer);
+    width: min(440px, 100vw);
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    border-left: 0;
+    box-shadow: var(--last-elev-3);
+    animation: slide var(--last-duration-md) var(--last-ease-emphasized);
+  }
+}
+
+@media (max-width: 600px) {
+  .root {
+    width: 100vw;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root {
+    animation: none;
+  }
+}
+
+@keyframes slide {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+.head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 8px 8px 14px;
+  border-bottom: 1px solid var(--last-border-secondary);
+}
+
+.glyph {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--last-radius-full);
+  background: var(--last-surface-highest);
+  color: var(--last-fg-secondary);
+}
+
+.glyph.live {
+  background: var(--last-bg-primary-container);
+  color: var(--last-fg-primary-container);
+}
+
+.titles {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.title {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stats {
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--last-fg-tertiary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.close {
+  flex: none;
+  width: var(--last-tap);
+  height: var(--last-tap);
+}
+
+.tabs {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  padding: 8px 14px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--last-border-secondary);
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.tab {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  max-width: 200px;
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--last-border-default);
+  border-radius: var(--last-radius-full);
+  background: none;
+  color: var(--last-fg-secondary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.tab.on {
+  border-color: var(--last-bg-primary-container);
+  background: var(--last-bg-primary-container);
+  color: var(--last-fg-primary-container);
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--last-border-focus);
+  outline-offset: 1px;
+}
+
+.tabLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--last-radius-full);
+  background: var(--last-fg-success);
+}
+
+.dot.running {
+  background: var(--last-fg-accent);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+.dot.stopped {
+  background: var(--last-fg-warning);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot.running {
+    animation: none;
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.prompt {
+  flex: none;
+  padding: 10px 12px;
+  border-radius: var(--last-radius-md);
+  background: var(--last-surface-highest);
+  font-size: 13px;
+}
+
+.prompt summary {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--last-fg-tertiary);
+  cursor: pointer;
+}
+
+.prompt[open] summary {
+  margin-bottom: 6px;
+}
+
+.empty {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--last-fg-tertiary);
+}
+
+.error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--last-fg-error);
+}
+
+.foot {
+  flex: none;
+  margin: 0;
+  padding: 8px 14px;
+  border-top: 1px solid var(--last-border-secondary);
+  font-size: 11.5px;
+  color: var(--last-fg-tertiary);
+  text-align: center;
+}
+
+@media (pointer: coarse) {
+  .tab {
+    min-height: var(--last-tap);
+  }
+
+  .prompt summary {
+    padding: 10px 0;
+  }
+}

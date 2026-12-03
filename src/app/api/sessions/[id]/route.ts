@@ -2,6 +2,7 @@ import { jsonError, jsonOk } from "@/lib/http";
 import { SessionIdSchema } from "@/lib/schemas";
 import { acquireThread, snapshotThread } from "@/server/live";
 import { fetchSessionMeta } from "@/server/sessions";
+import { listAgents } from "@/server/subagents";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,8 +15,11 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   try {
     const meta = await fetchSessionMeta(parsed.data);
     if (!meta) return jsonError(404, "session not found");
-    const thread = await acquireThread(parsed.data);
-    return jsonOk({ ...meta, ...snapshotThread(thread) });
+    const [thread, agents] = await Promise.all([
+      acquireThread(parsed.data),
+      listAgents(parsed.data),
+    ]);
+    return jsonOk({ ...meta, ...snapshotThread(thread), agents });
   } catch (error) {
     console.error("[last:session-detail]", error);
     return jsonError(500, "could not read that transcript");
