@@ -18,8 +18,7 @@
   padding-left: calc(20px + env(safe-area-inset-left, 0px));
 }
 
-.root .drawerOnly,
-.root .more {
+.root .drawerOnly {
   display: none;
 }
 
@@ -394,10 +393,6 @@
 @media (max-width: 640px), (pointer: coarse) {
   .root .fineOnly {
     display: none;
-  }
-
-  .root .more {
-    display: inline-flex;
   }
 }
 
