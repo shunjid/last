@@ -21,6 +21,7 @@ import {
   revealFind,
 } from "@/client/find";
 import { OpenCards } from "@/client/open-cards";
+import { Reading } from "@/client/reading";
 import { collectReplies, taskCards } from "@/client/replies";
 import type { ChatView } from "@/client/use-chat";
 import { cost, duration, tokens } from "@/lib/format";
@@ -88,6 +89,7 @@ function Skeleton() {
 
 export function ThreadView({
   cards,
+  reading = false,
   findInputRef,
   findOpen,
   loading,
@@ -100,6 +102,7 @@ export function ThreadView({
   view,
 }: {
   cards: boolean;
+  reading?: boolean;
   findInputRef: RefObject<HTMLInputElement | null>;
   findOpen: boolean;
   loading: boolean;
@@ -406,84 +409,88 @@ export function ThreadView({
       >
         <OpenCards.Provider value={openCards}>
           <FindTarget.Provider value={target}>
-            <div className={styles.inner} ref={innerRef}>
-              {loading ? (
-                <Skeleton />
-              ) : (
-                <>
-                  {view.truncated && (
-                    <p className={styles.truncated}>
-                      Older messages are not shown. This session is long, so only the recent part
-                      loaded.
-                    </p>
-                  )}
+            <Reading.Provider value={reading}>
+              <div className={`${styles.inner} ${reading ? styles.reading : ""}`} ref={innerRef}>
+                {loading ? (
+                  <Skeleton />
+                ) : (
+                  <>
+                    {view.truncated && (
+                      <p className={styles.truncated}>
+                        Older messages are not shown. This session is long, so only the recent part
+                        loaded.
+                      </p>
+                    )}
 
-                  {cards && entries
-                    ? entries.map((entry) =>
-                        entry.kind === "item" ? (
-                          entry.item.type === "task" ? (
-                            <TaskRow
-                              key={entry.item.task.id}
-                              onOpen={setDeckAt}
-                              task={entry.item.task}
-                            />
+                    {cards && entries
+                      ? entries.map((entry) =>
+                          entry.kind === "item" ? (
+                            entry.item.type === "task" ? (
+                              <TaskRow
+                                key={entry.item.task.id}
+                                onOpen={setDeckAt}
+                                task={entry.item.task}
+                              />
+                            ) : (
+                              renderItem(entry.item)
+                            )
                           ) : (
-                            renderItem(entry.item)
-                          )
-                        ) : (
-                          <ReplyEntry
-                            available={available}
-                            key={entry.reply.id}
-                            onOpen={setDeckAt}
-                            reply={entry.reply}
-                          />
-                        ),
-                      )
-                    : view.items.map(renderItem)}
+                            <ReplyEntry
+                              available={available}
+                              key={entry.reply.id}
+                              onOpen={setDeckAt}
+                              reply={entry.reply}
+                            />
+                          ),
+                        )
+                      : view.items
+                          .filter((item) => !reading || item.type !== "task")
+                          .map(renderItem)}
 
-                  {!cards && view.live && <TurnBubble live={running} turn={view.live} />}
+                    {!cards && view.live && <TurnBubble live={running} turn={view.live} />}
 
-                  {activity && (
-                    <ActivityLine
-                      activity={activity}
-                      connecting={view.phase === "connecting"}
-                      key={activity.startedAt}
-                      onStop={activity.source === "terminal" ? undefined : onStop}
-                      status={view.status}
-                    />
-                  )}
+                    {activity && (
+                      <ActivityLine
+                        activity={activity}
+                        connecting={view.phase === "connecting"}
+                        key={activity.startedAt}
+                        onStop={activity.source === "terminal" ? undefined : onStop}
+                        status={view.status}
+                      />
+                    )}
 
-                  {view.asks.map((ask, index) => (
-                    <PermissionCard
-                      ask={ask}
-                      key={ask.requestId}
-                      onDecide={onDecide}
-                      primary={index === 0}
-                    />
-                  ))}
+                    {view.asks.map((ask, index) => (
+                      <PermissionCard
+                        ask={ask}
+                        key={ask.requestId}
+                        onDecide={onDecide}
+                        primary={index === 0}
+                      />
+                    ))}
 
-                  {view.error && (
-                    <div className={styles.error}>
-                      <IconCircleExclamation />
-                      <span className={styles.errorText}>{view.error}</span>
-                      {onRetry && !running && (
-                        <Button
-                          className={styles.retry}
-                          color="inherit"
-                          onClick={onRetry}
-                          startIcon={<IconRefresh />}
-                          variant="text"
-                        >
-                          Send again
-                        </Button>
-                      )}
-                    </div>
-                  )}
+                    {view.error && (
+                      <div className={styles.error}>
+                        <IconCircleExclamation />
+                        <span className={styles.errorText}>{view.error}</span>
+                        {onRetry && !running && (
+                          <Button
+                            className={styles.retry}
+                            color="inherit"
+                            onClick={onRetry}
+                            startIcon={<IconRefresh />}
+                            variant="text"
+                          >
+                            Send again
+                          </Button>
+                        )}
+                      </div>
+                    )}
 
-                  {view.stats && !running && <StatsRow stats={view.stats} />}
-                </>
-              )}
-            </div>
+                    {view.stats && !running && <StatsRow stats={view.stats} />}
+                  </>
+                )}
+              </div>
+            </Reading.Provider>
           </FindTarget.Provider>
         </OpenCards.Provider>
       </div>

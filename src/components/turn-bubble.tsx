@@ -7,6 +7,7 @@ import { memo, useContext, useMemo } from "react";
 
 import { userText } from "@/client/find";
 import { OpenCards } from "@/client/open-cards";
+import { Reading } from "@/client/reading";
 import { useCopy } from "@/client/use-copy";
 import { PHONE_QUERY, useMediaQuery } from "@/client/use-media-query";
 import { answerCards } from "@/lib/cards";
@@ -99,10 +100,14 @@ function TurnStamp({ turn }: { turn: Turn }) {
 
 function UserTurn({ turn }: { turn: Turn }) {
   const text = userText(turn);
+  const reading = useContext(Reading);
 
   return (
-    <div className={`${styles.row} ${styles.user}`} data-anchor={turn.id}>
-      <TurnStamp turn={turn} />
+    <div
+      className={`${styles.row} ${styles.user} ${reading ? styles.quiet : ""}`}
+      data-anchor={turn.id}
+    >
+      {!reading && <TurnStamp turn={turn} />}
 
       {text && (
         <div
@@ -148,6 +153,7 @@ function CopyAnswer({ text }: { text: string }) {
 function AssistantTurn({ live, turn }: { live: boolean; turn: Turn }) {
   const phone = useMediaQuery(PHONE_QUERY);
   const openCards = useContext(OpenCards);
+  const reading = useContext(Reading);
 
   const lastIndex = turn.blocks.length - 1;
   const answer = turn.blocks
@@ -161,11 +167,15 @@ function AssistantTurn({ live, turn }: { live: boolean; turn: Turn }) {
     [finalText, live, openCards, phone],
   );
 
-  const segments = segmentBlocks(turn.blocks, live ? lastIndex : null);
+  const segments = segmentBlocks(turn.blocks, live ? lastIndex : null).filter(
+    (segment) => !reading || (segment.kind === "block" && segment.block.kind === "text"),
+  );
+
+  if (reading && segments.length === 0) return null;
 
   return (
     <div className={`${styles.row} ${styles.assistant}`}>
-      <TurnStamp turn={turn} />
+      {!reading && <TurnStamp turn={turn} />}
 
       <div className={styles.blocks}>
         {segments.map((segment) =>

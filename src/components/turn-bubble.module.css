@@ -153,3 +153,17 @@
     font-size: 14px;
   }
 }
+
+.quiet {
+  align-items: stretch;
+}
+
+.quiet .bubble {
+  max-width: none;
+  padding: 0 0 0 16px;
+  border-radius: 0;
+  border-left: 2px solid var(--last-border-secondary);
+  background: none;
+  color: var(--last-fg-secondary);
+  font-size: 15px;
+}

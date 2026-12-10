@@ -1,6 +1,6 @@
 .root {
-  font-size: 15px;
-  line-height: 1.7;
+  font-size: var(--last-reading-size, 15px);
+  line-height: var(--last-reading-leading, 1.7);
   color: var(--last-fg-default);
   overflow-wrap: anywhere;
 }

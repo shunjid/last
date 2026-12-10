@@ -27,6 +27,7 @@ import {
   IconMore,
   IconPin,
   IconPinOutlined,
+  IconReading,
   IconQuestionAnswer,
   IconSearch,
   IconSidebar,
@@ -69,6 +70,7 @@ export function ChatHeader({
   onOpenPalette,
   onOpenSideQuestions,
   onToggleCards,
+  onToggleReading,
   onToggleSidebar,
   sessionId,
   sidebarHidden,
@@ -85,6 +87,7 @@ export function ChatHeader({
   onOpenPalette: () => void;
   onOpenSideQuestions?: () => void;
   onToggleCards?: () => void;
+  onToggleReading?: () => void;
   onToggleSidebar: () => void;
   sessionId: string | null;
   sidebarHidden: boolean;
@@ -282,6 +285,19 @@ export function ChatHeader({
           >
             <IconMessages />
             Jump to a session
+          </MenuItem>
+        )}
+        {onToggleReading && (
+          <MenuItem
+            className={styles.menuItem}
+            onClick={() => {
+              setMenuAnchor(null);
+              onToggleReading();
+            }}
+          >
+            <IconReading />
+            Reading mode
+            <span className={styles.menuMeta}>⌘.</span>
           </MenuItem>
         )}
         {onToggleCards && (
