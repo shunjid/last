@@ -97,3 +97,28 @@
     transform: none;
   }
 }
+
+.reading .top,
+.reading .bottom {
+  display: none;
+}
+
+.reading {
+  --chat-dock: 0px;
+  position: relative;
+}
+
+.main .exitReading {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  z-index: 3;
+  color: var(--last-fg-tertiary);
+  opacity: 0.5;
+  transition: opacity var(--last-duration-sm) ease;
+}
+
+.main .exitReading:hover,
+.main .exitReading:focus-visible {
+  opacity: 1;
+}

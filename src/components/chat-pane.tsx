@@ -1,6 +1,7 @@
 "use client";
 
 import IconButton from "@mui/material/IconButton";
+import Tooltip from "@mui/material/Tooltip";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { Agents, seedAgents, useAgentFeed } from "@/client/agents";
@@ -32,7 +33,7 @@ import { ChatHeader } from "./chat-header";
 import styles from "./chat-pane.module.css";
 import { Composer, PENDING_SCOPE_PREFIX } from "./composer";
 import { EmptyState } from "./empty-state";
-import { IconPen } from "./icons";
+import { IconPen, IconXmark } from "./icons";
 import { QuestionModal } from "./question-modal";
 import { SideQuestions } from "./side-questions";
 import { ThreadView } from "./thread-view";
@@ -46,6 +47,7 @@ export function ChatPane({
   models,
   onModeChange,
   onOpenPalette,
+  onReadingChange,
   onSessionCreated,
   onToggleSidebar,
   sidebarHidden,
@@ -58,6 +60,7 @@ export function ChatPane({
   models: ModelChoice[];
   onModeChange: (mode: PermissionMode) => void;
   onOpenPalette: () => void;
+  onReadingChange?: (reading: boolean) => void;
   onSessionCreated: (sessionId: string) => void;
   onToggleSidebar: () => void;
   sidebarHidden: boolean;
@@ -97,6 +100,7 @@ export function ChatPane({
   const sheet = useMediaQuery(SHEET_QUERY);
   const phone = useMediaQuery(PHONE_QUERY);
   const [cardsOn, setCardsOn] = useState(true);
+  const [readingOn, setReadingOn] = useState(false);
   const cardsView = phone && cardsOn;
   const [barsHidden, setBarsHidden] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
@@ -163,7 +167,7 @@ export function ChatPane({
   const stoppable = busy || serverBusy;
 
   useEffect(() => {
-    if (!stoppable) return;
+    if (!stoppable || readingOn) return;
 
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
@@ -175,7 +179,7 @@ export function ChatPane({
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [stoppable, stop]);
+  }, [readingOn, stoppable, stop]);
 
   const title = detail?.title ?? summary?.title ?? "New chat";
   const cwd = detail?.cwd ?? summary?.cwd ?? target.cwd;
@@ -205,6 +209,36 @@ export function ChatPane({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [fresh, openFind]);
+  const reading = readingOn && !fresh;
+
+  useEffect(() => {
+    onReadingChange?.(reading);
+    return () => onReadingChange?.(false);
+  }, [onReadingChange, reading]);
+
+  useEffect(() => {
+    if (fresh) return;
+
+    function onKeyDown(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("[role='dialog'], [role='search']")) return;
+      if (event.key === "Escape" && readingOn) {
+        event.preventDefault();
+        setReadingOn(false);
+        return;
+      }
+      if (event.key !== "." || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey)
+        return;
+      event.preventDefault();
+      setFindOpen(false);
+      setBarsHidden(false);
+      setReadingOn((value) => !value);
+    }
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [fresh, readingOn]);
+
   const scope = target.sessionId ?? `${PENDING_SCOPE_PREFIX}${target.cwd}`;
   const questionAsk = view.questionAsks[0];
 
@@ -304,7 +338,7 @@ export function ChatPane({
     <Agents.Provider value={agentsContext}>
       <div className={styles.pane}>
         <main
-          className={`${styles.main} ${sidebarHidden ? styles.edge : ""} ${fresh ? "" : styles.overlay} ${away ? styles.away : ""}`}
+          className={`${styles.main} ${sidebarHidden ? styles.edge : ""} ${fresh ? "" : styles.overlay} ${away ? styles.away : ""} ${reading ? styles.reading : ""}`}
           ref={mainRef}
         >
           <div className={styles.top} onFocus={showBars} ref={topRef}>
@@ -317,6 +351,7 @@ export function ChatPane({
               home={home}
               cardsView={cardsView}
               onOpenFind={fresh ? undefined : openFind}
+              onToggleReading={fresh ? undefined : () => setReadingOn(true)}
               onToggleCards={
                 phone && !fresh
                   ? () => {
@@ -347,7 +382,8 @@ export function ChatPane({
             <SessionIdentity.Provider value={identity}>
               <RunsHere.Provider value={stoppable}>
                 <ThreadView
-                  cards={cardsView && !findOpen}
+                  cards={cardsView && !findOpen && !reading}
+                  reading={reading}
                   findInputRef={findInputRef}
                   findOpen={findOpen}
                   loading={loading}
@@ -396,6 +432,18 @@ export function ChatPane({
               sendingNow={sendingNow}
             />
           </div>
+
+          {reading && (
+            <Tooltip title="Exit reading mode (Esc)">
+              <IconButton
+                aria-label="Exit reading mode"
+                className={styles.exitReading}
+                onClick={() => setReadingOn(false)}
+              >
+                <IconXmark />
+              </IconButton>
+            </Tooltip>
+          )}
 
           {away && (
             <IconButton aria-label="Write a reply" className={styles.compose} onClick={compose}>

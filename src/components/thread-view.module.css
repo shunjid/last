@@ -200,3 +200,19 @@
     transition: bottom var(--last-duration-md) var(--last-ease-standard);
   }
 }
+
+.reading {
+  --last-reading-size: 18px;
+  --last-reading-leading: 1.8;
+  width: min(680px, 100%);
+  gap: 28px;
+  padding-top: 56px;
+  padding-bottom: 96px;
+}
+
+@media (max-width: 900px) {
+  .reading {
+    --last-reading-size: 17px;
+    padding: 56px 18px 80px;
+  }
+}

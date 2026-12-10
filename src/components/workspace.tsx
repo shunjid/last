@@ -76,6 +76,7 @@ export function Workspace({
   const [pushed, setPushed] = useState<SessionListPush | null>(null);
   const [paneKey, setPaneKey] = useState(0);
   const [railHidden, setRailHidden] = useState(false);
+  const [reading, setReading] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -183,7 +184,7 @@ export function Workspace({
 
   return (
     <div
-      className={`${styles.shell} ${railHidden ? styles.collapsed : ""} ${drawerOpen ? styles.drawerOpen : ""}`}
+      className={`${styles.shell} ${railHidden || reading ? styles.collapsed : ""} ${drawerOpen ? styles.drawerOpen : ""}`}
     >
       {drawerOpen && (
         <button
@@ -220,9 +221,10 @@ export function Workspace({
         models={models}
         onModeChange={setMode}
         onOpenPalette={() => setPaletteOpen(true)}
+        onReadingChange={setReading}
         onSessionCreated={onSessionCreated}
         onToggleSidebar={() => setRailOpen(true)}
-        sidebarHidden={railHidden}
+        sidebarHidden={railHidden || reading}
         summary={summary}
         target={target}
       />
