@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { AGENT_RAIL_MAX, AGENT_RAIL_MIN } from "./shared-state";
 import {
   DEFAULT_MODE,
   IMAGE_MEDIA_TYPES,
@@ -138,9 +139,6 @@ const WorkstreamNameSchema = z.string().trim().min(1).max(120);
 const NotesSchema = z.string().max(20_000);
 
 const ThemeModeSchema = z.enum(["light", "dark", "system"]);
-
-export const AGENT_RAIL_MIN = 25;
-export const AGENT_RAIL_MAX = 80;
 
 export const PrefsPatchSchema = z.strictObject({
   agentRail: z.number().min(AGENT_RAIL_MIN).max(AGENT_RAIL_MAX).optional(),

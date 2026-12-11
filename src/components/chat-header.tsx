@@ -34,6 +34,7 @@ import {
   IconQuestionAnswer,
   IconSearch,
   IconSidebar,
+  IconSubAgent,
 } from "./icons";
 import { THEME_OPTIONS, ThemeToggle } from "./theme-toggle";
 import { WorkstreamMenu } from "./workstream-menu";
@@ -72,6 +73,7 @@ export function ChatHeader({
   draftWorkstreamId,
   home,
   onDraftWorkstream,
+  onOpenAgents,
   onOpenFind,
   onOpenPalette,
   onOpenSideQuestions,
@@ -91,6 +93,7 @@ export function ChatHeader({
   draftWorkstreamId: string | null;
   home: string;
   onDraftWorkstream: (workstreamId: string | null) => void;
+  onOpenAgents?: () => void;
   onOpenFind?: () => void;
   onOpenPalette: () => void;
   onOpenSideQuestions?: () => void;
@@ -253,6 +256,13 @@ export function ChatHeader({
       </div>
 
       <div className={styles.actions}>
+        {onOpenAgents && (
+          <Tooltip title="Sub-agents">
+            <IconButton aria-label="Show sub-agents" className={styles.tap} onClick={onOpenAgents}>
+              <IconSubAgent />
+            </IconButton>
+          </Tooltip>
+        )}
         {onOpenSideQuestions && (
           <Tooltip title="Side questions">
             <IconButton
