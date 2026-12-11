@@ -2,6 +2,7 @@
 
 import Button from "@mui/material/Button";
 import {
+  type ReactNode,
   type RefObject,
   useCallback,
   useDeferredValue,
@@ -89,6 +90,9 @@ function Skeleton() {
 
 export function ThreadView({
   cards,
+  composer,
+  deckTyping = false,
+  onDeckTyping,
   reading = false,
   findInputRef,
   findOpen,
@@ -102,6 +106,9 @@ export function ThreadView({
   view,
 }: {
   cards: boolean;
+  composer?: ReactNode;
+  deckTyping?: boolean;
+  onDeckTyping?: (typing: boolean) => void;
   reading?: boolean;
   findInputRef: RefObject<HTMLInputElement | null>;
   findOpen: boolean;
@@ -341,6 +348,10 @@ export function ThreadView({
 
   const openCards = useCallback((turnId: string) => setDeckAt(turnId), []);
 
+  useEffect(() => {
+    if (deckStart < 0 && deckTyping) onDeckTyping?.(false);
+  }, [deckStart, deckTyping, onDeckTyping]);
+
   useLayoutEffect(() => {
     if (shownCardsRef.current === cards) return;
     shownCardsRef.current = cards;
@@ -510,7 +521,17 @@ export function ThreadView({
       )}
 
       {deckStart >= 0 && (
-        <AnswerDeck onClose={() => setDeckAt(null)} replies={deckReplies} start={deckStart} />
+        <AnswerDeck
+          composer={composer}
+          onClose={() => {
+            setDeckAt(null);
+            onDeckTyping?.(false);
+          }}
+          onTyping={onDeckTyping}
+          replies={deckReplies}
+          start={deckStart}
+          typing={deckTyping}
+        />
       )}
     </div>
   );

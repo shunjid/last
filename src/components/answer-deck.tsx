@@ -2,14 +2,22 @@
 
 import Dialog from "@mui/material/Dialog";
 import IconButton from "@mui/material/IconButton";
-import { memo, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { memo, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 
 import { useBackClose } from "@/client/back";
 import { SessionIdentity } from "@/client/session-identity";
 import { basename, truncateMiddle } from "@/lib/format";
 
 import styles from "./answer-deck.module.css";
-import { IconChevronDown, IconChevronUp, IconCodeBranch, IconFolder, IconXmark } from "./icons";
+import {
+  IconChevronDown,
+  IconChevronUp,
+  IconCodeBranch,
+  IconFolder,
+  IconKeyboard,
+  IconKeyboardHide,
+  IconXmark,
+} from "./icons";
 import { Markdown } from "./markdown";
 
 export type DeckReply = { cards: string[]; id: string; prompt: string; who?: string };
@@ -105,13 +113,19 @@ const Page = memo(
 );
 
 export function AnswerDeck({
+  composer,
   onClose,
+  onTyping,
   replies,
   start,
+  typing = false,
 }: {
+  composer?: ReactNode;
   onClose: () => void;
+  onTyping?: (typing: boolean) => void;
   replies: DeckReply[];
   start: number;
+  typing?: boolean;
 }) {
   const { branch, cwd, title } = useContext(SessionIdentity);
   const pagesRef = useRef<HTMLDivElement | null>(null);
@@ -175,6 +189,7 @@ export function AnswerDeck({
       fullScreen
       onClose={onClose}
       onKeyDown={(event) => {
+        if ((event.target as HTMLElement).closest("textarea, input, [contenteditable]")) return;
         const step = { ArrowDown: 1, ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1 }[event.key];
         if (step === undefined) return;
         event.preventDefault();
@@ -182,7 +197,7 @@ export function AnswerDeck({
         else slide(step);
       }}
       open
-      slotProps={{ paper: { className: styles.paper } }}
+      slotProps={{ paper: { className: `${styles.paper} ${typing ? styles.typing : ""}` } }}
     >
       <div className={styles.head}>
         <span className={styles.title}>{title}</span>
@@ -218,7 +233,7 @@ export function AnswerDeck({
         ))}
       </div>
 
-      <div className={styles.bar}>
+      <div className={`${styles.bar} ${typing ? styles.docked : ""}`}>
         {replies.length > 1 && (
           <div className={styles.nav}>
             <IconButton
@@ -248,10 +263,22 @@ export function AnswerDeck({
         <span aria-live="polite" className={styles.count}>
           {card + 1} / {reply.cards.length}
         </span>
+        {composer && onTyping && (
+          <IconButton
+            aria-label={typing ? "Hide the reply box" : "Reply while reading"}
+            aria-pressed={typing}
+            className={styles.keys}
+            onClick={() => onTyping(!typing)}
+          >
+            {typing ? <IconKeyboardHide /> : <IconKeyboard />}
+          </IconButton>
+        )}
         <IconButton aria-label="Close cards" className={styles.close} onClick={onClose}>
           <IconXmark />
         </IconButton>
       </div>
+
+      {typing && composer}
     </Dialog>
   );
 }
