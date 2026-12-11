@@ -156,14 +156,17 @@
 
 .quiet {
   align-items: stretch;
+  margin-top: 20px;
 }
 
 .quiet .bubble {
   max-width: none;
-  padding: 0 0 0 16px;
-  border-radius: 0;
-  border-left: 2px solid var(--last-border-secondary);
-  background: none;
-  color: var(--last-fg-secondary);
-  font-size: 15px;
+  padding: 14px 18px;
+  border-radius: var(--last-radius-xs) var(--last-radius-xl) var(--last-radius-xl)
+    var(--last-radius-xs);
+  border-left: 3px solid var(--last-border-accent);
+  background: var(--last-bg-primary-container);
+  color: var(--last-fg-primary-container);
+  font-size: 15.5px;
+  font-weight: 500;
 }
