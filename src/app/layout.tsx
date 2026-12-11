@@ -3,6 +3,9 @@ import type { Metadata, Viewport } from "next";
 import { Google_Sans, Google_Sans_Code } from "next/font/google";
 import { headers } from "next/headers";
 
+import { EMPTY_STATE, MODE_KEY, SCHEME_KEY } from "@/lib/shared-state";
+import { readDrafts, readSharedState } from "@/server/state";
+
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -29,19 +32,28 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const nonce = (await headers()).get("x-nonce") ?? undefined;
+  const [initialState, initialDrafts] = await Promise.all([
+    readSharedState().catch((error: unknown) => {
+      console.error("[last:state]", error);
+      return EMPTY_STATE;
+    }),
+    readDrafts().catch(() => ({})),
+  ]);
 
   return (
     <html className={`${sans.variable} ${mono.variable}`} lang="en" suppressHydrationWarning>
       <body>
         <InitColorSchemeScript
           attribute="data-theme"
-          colorSchemeStorageKey="last-color-scheme"
-          defaultMode="system"
-          modeStorageKey="last-mode"
+          colorSchemeStorageKey={SCHEME_KEY}
+          defaultMode={initialState.prefs.theme}
+          modeStorageKey={MODE_KEY}
           nonce={nonce}
         />
         <div id="app-root">
-          <Providers nonce={nonce}>{children}</Providers>
+          <Providers initialDrafts={initialDrafts} initialState={initialState} nonce={nonce}>
+            {children}
+          </Providers>
         </div>
       </body>
     </html>

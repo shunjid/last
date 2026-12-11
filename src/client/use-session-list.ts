@@ -4,6 +4,8 @@ import { useEffect, useRef } from "react";
 
 import type { LiveFrame, ProjectSummary, SessionSummary } from "@/lib/types";
 
+import { receiveState } from "./shared-state";
+
 const RECONNECT_MS = 1_000;
 const RECONNECT_MAX_MS = 15_000;
 
@@ -47,6 +49,10 @@ export function useSessionList(onPush: (payload: SessionListPush) => void) {
         try {
           frame = JSON.parse(event.data) as LiveFrame;
         } catch {
+          return;
+        }
+        if (frame.t === "state") {
+          receiveState(frame.state);
           return;
         }
         if (frame.t !== "sessions") return;

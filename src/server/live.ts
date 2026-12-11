@@ -9,6 +9,7 @@ import type { LiveFrame, SessionSummary, ThreadOp } from "@/lib/types";
 import { fetchSessions, groupProjects } from "./sessions";
 import { feedLine, findTranscriptFile, ThreadBuilder } from "./transcript";
 import { watchAllRuns } from "./run-watch";
+import { readSharedState, subscribeState } from "./state";
 import { subscribeToTranscripts } from "./watcher";
 
 const CHUNK_BYTES = 4 * 1024 * 1024;
@@ -65,6 +66,7 @@ type ListChannel = {
   timer: ReturnType<typeof setTimeout> | null;
   unwatch: (() => void) | null;
   unwatchRuns: (() => void) | null;
+  unwatchState: (() => void) | null;
 };
 
 type Hub = {
@@ -90,6 +92,7 @@ const hub: Hub =
       timer: null,
       unwatch: null,
       unwatchRuns: null,
+      unwatchState: null,
     },
     pending: new Map(),
     seq: 0,
@@ -530,6 +533,18 @@ export function attachList(sink: LiveSink) {
 
   if (!channel.unwatch) channel.unwatch = subscribeToTranscripts(scheduleList);
   if (!channel.unwatchRuns) channel.unwatchRuns = watchAllRuns(scheduleList);
+  if (!channel.unwatchState) {
+    channel.unwatchState = subscribeState((state) => {
+      const text = encodeFrame({ state, t: "state" });
+      for (const listener of channel.sinks) {
+        try {
+          listener(text);
+        } catch {
+          continue;
+        }
+      }
+    });
+  }
   if (!channel.poll) {
     channel.poll = setInterval(() => {
       sweep();
@@ -540,6 +555,10 @@ export function attachList(sink: LiveSink) {
 
   if (channel.payload) sink(channel.payload);
   void refreshList(!channel.payload);
+  readSharedState().then(
+    (state) => sink(encodeFrame({ state, t: "state" })),
+    (error: unknown) => console.error("[last:live-state]", scrub(error)),
+  );
 
   return () => {
     channel.sinks.delete(sink);
@@ -548,6 +567,8 @@ export function attachList(sink: LiveSink) {
     channel.unwatch = null;
     channel.unwatchRuns?.();
     channel.unwatchRuns = null;
+    channel.unwatchState?.();
+    channel.unwatchState = null;
     if (channel.timer) clearTimeout(channel.timer);
     if (channel.poll) clearInterval(channel.poll);
     channel.timer = null;

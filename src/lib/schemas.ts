@@ -62,6 +62,7 @@ export const ChatBodySchema = z
     permissionMode: PermissionModeSchema.default(DEFAULT_MODE),
     prompt: PromptSchema,
     sessionId: SessionIdSchema.optional(),
+    workstreamId: z.uuid().optional(),
   })
   .refine((value) => Boolean(value.sessionId ?? value.cwd), {
     message: "sessionId or cwd is required",
@@ -128,4 +129,86 @@ export const RunOptionsBodySchema = z
 
 export const ListSessionsQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(500).default(300),
+});
+
+export const WorkstreamColorSchema = z.string().regex(/^#[0-9a-f]{6}$/i);
+
+const WorkstreamNameSchema = z.string().trim().min(1).max(120);
+
+const NotesSchema = z.string().max(20_000);
+
+const ThemeModeSchema = z.enum(["light", "dark", "system"]);
+
+export const AGENT_RAIL_MIN = 25;
+export const AGENT_RAIL_MAX = 80;
+
+export const PrefsPatchSchema = z.strictObject({
+  agentRail: z.number().min(AGENT_RAIL_MIN).max(AGENT_RAIL_MAX).optional(),
+  effort: z.string().min(1).max(40).optional(),
+  model: z.string().min(1).max(200).optional(),
+  notify: z.boolean().optional(),
+  theme: ThemeModeSchema.optional(),
+});
+
+export const StateOpSchema = z.discriminatedUnion("op", [
+  z.strictObject({ op: z.literal("pin"), pinned: z.boolean(), sessionId: SessionIdSchema }),
+  z.strictObject({ done: z.boolean(), op: z.literal("done"), sessionId: SessionIdSchema }),
+  z.strictObject({
+    op: z.literal("assign"),
+    sessionId: SessionIdSchema,
+    workstreamId: z.uuid().nullable(),
+  }),
+  z.strictObject({
+    color: WorkstreamColorSchema,
+    id: z.uuid(),
+    name: WorkstreamNameSchema,
+    op: z.literal("create-workstream"),
+    sessionId: SessionIdSchema.optional(),
+  }),
+  z.strictObject({
+    archived: z.boolean().optional(),
+    color: WorkstreamColorSchema.optional(),
+    id: z.uuid(),
+    name: WorkstreamNameSchema.optional(),
+    notes: NotesSchema.optional(),
+    op: z.literal("update-workstream"),
+  }),
+  z.strictObject({ id: z.uuid(), op: z.literal("delete-workstream") }),
+  z.strictObject({ op: z.literal("prefs"), prefs: PrefsPatchSchema }),
+]);
+
+export const StoredStateSchema = z.object({
+  assignments: z.record(z.string(), z.string()).catch({}),
+  done: z.array(z.string()).catch([]),
+  drafts: z.record(z.string(), z.object({ at: z.number(), text: z.string() })).catch({}),
+  pins: z.array(z.string()).catch([]),
+  prefs: z
+    .object({
+      agentRail: z.number().min(AGENT_RAIL_MIN).max(AGENT_RAIL_MAX).catch(50),
+      effort: z.string().catch("auto"),
+      model: z.string().catch("default"),
+      notify: z.boolean().catch(false),
+      theme: ThemeModeSchema.catch("system"),
+    })
+    .catch({ agentRail: 50, effort: "auto", model: "default", notify: false, theme: "system" }),
+  revision: z.number().int().nonnegative().catch(0),
+  workstreams: z
+    .array(
+      z.object({
+        archived: z.boolean().catch(false),
+        color: WorkstreamColorSchema.catch("#34d399"),
+        createdAt: z.number().catch(0),
+        id: z.string(),
+        name: z.string(),
+        notes: z.string().catch(""),
+      }),
+    )
+    .catch([]),
+});
+
+export const DraftScopeSchema = z.string().min(1).max(200);
+
+export const DraftBodySchema = z.strictObject({
+  scope: DraftScopeSchema,
+  text: z.string().max(MAX_PROMPT_CHARS),
 });

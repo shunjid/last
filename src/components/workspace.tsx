@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useBackClose } from "@/client/back";
+import { migrateLocalStorage } from "@/client/migrate-local";
 import { nextDraftId, type ChatTarget } from "@/client/use-chat";
 import { COMPACT_QUERY, useMediaQuery } from "@/client/use-media-query";
 import { useModels } from "@/client/use-models";
@@ -90,6 +91,10 @@ export function Workspace({
   useBackClose(compact && drawerOpen, () => setDrawerOpen(false));
 
   useSessionList(setPushed);
+
+  useEffect(() => {
+    migrateLocalStorage();
+  }, []);
 
   const liveSessions = pushed?.sessions ?? sessions;
   const liveProjects = pushed?.projects ?? projects;
