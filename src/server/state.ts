@@ -1,10 +1,11 @@
 import "server-only";
 
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { mkdir, open, readFile, rename, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { StoredStateSchema } from "@/lib/schemas";
+import { DraftsFileSchema, SideFileSchema, StoredStateSchema } from "@/lib/schemas";
 import { EMPTY_STATE, reduceState } from "@/lib/shared-state";
 import type { DraftEntry, SharedState, SideQuestion, StateOp } from "@/lib/types";
 
@@ -14,16 +15,23 @@ const SIDE_SESSIONS = 30;
 const SIDE_ITEMS = 40;
 const RESTARTED = "LAST restarted before Claude answered. Ask it again.";
 
-type Stored = SharedState & {
-  drafts: Record<string, DraftEntry>;
-  side: Record<string, SideQuestion[]>;
+type Drafts = Record<string, DraftEntry>;
+type Side = Record<string, SideQuestion[]>;
+
+type Doc<T> = {
+  name: string;
+  data: T | null;
+  mtimeMs: number | null;
+  loading: Promise<T> | null;
 };
 
 type Store = {
-  data: Stored | null;
-  loading: Promise<Stored> | null;
+  state: Doc<SharedState>;
+  drafts: Doc<Drafts>;
+  side: Doc<Side>;
   queue: Promise<unknown>;
   listeners: Set<(state: SharedState) => void>;
+  draftListeners: Set<(scope: string, text: string) => void>;
   sideListeners: Set<(sessionId: string, items: SideQuestion[]) => void>;
 };
 
@@ -31,31 +39,42 @@ declare global {
   var __lastStateStore__: Store | undefined;
 }
 
+function doc<T>(name: string): Doc<T> {
+  return { data: null, loading: null, mtimeMs: null, name };
+}
+
 const store: Store =
   globalThis.__lastStateStore__ ??
   (globalThis.__lastStateStore__ = {
-    data: null,
+    draftListeners: new Set(),
+    drafts: doc("drafts.json"),
     listeners: new Set(),
-    loading: null,
-    sideListeners: new Set(),
     queue: Promise.resolve(),
+    side: doc("side.json"),
+    sideListeners: new Set(),
+    state: doc("state.json"),
   });
 
 export function stateDir() {
   return process.env.LAST_STATE_DIR || path.join(os.homedir(), ".last");
 }
 
-function stateFile() {
-  return path.join(stateDir(), "state.json");
+function fileOf<T>(target: Doc<T>) {
+  return path.join(stateDir(), target.name);
 }
 
-function fresh(): Stored {
-  return { ...EMPTY_STATE, drafts: {}, side: {} };
+function freshState(): SharedState {
+  return { ...EMPTY_STATE, epoch: randomUUID() };
 }
 
-function settleStale(side: Record<string, SideQuestion[]>) {
+function parseState(raw: unknown): SharedState {
+  const parsed = StoredStateSchema.parse(raw);
+  return { ...parsed, epoch: parsed.epoch || randomUUID() };
+}
+
+function parseSide(raw: unknown): Side {
   return Object.fromEntries(
-    Object.entries(side).map(([sessionId, items]) => [
+    Object.entries(SideFileSchema.parse(raw)).map(([sessionId, items]) => [
       sessionId,
       items.map((item) =>
         item.status === "asking" ? { ...item, status: "failed" as const, text: RESTARTED } : item,
@@ -64,52 +83,90 @@ function settleStale(side: Record<string, SideQuestion[]>) {
   );
 }
 
-async function load(): Promise<Stored> {
-  let raw: string;
+async function mtimeOf<T>(target: Doc<T>): Promise<number | null> {
   try {
-    raw = await readFile(stateFile(), "utf8");
+    return (await stat(fileOf(target))).mtimeMs;
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return fresh();
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw error;
   }
+}
+
+async function load<T>(target: Doc<T>, parse: (raw: unknown) => T, empty: () => T) {
+  const file = fileOf(target);
+  const mtimeMs = await mtimeOf(target);
+  if (mtimeMs === null) return { data: empty(), mtimeMs };
+  const raw = await readFile(file, "utf8");
   try {
-    const parsed = StoredStateSchema.parse(JSON.parse(raw));
-    return { ...parsed, side: settleStale(parsed.side) };
+    return { data: parse(JSON.parse(raw)), mtimeMs };
   } catch (error) {
-    const aside = `${stateFile()}.bad-${Date.now()}`;
-    await rename(stateFile(), aside).catch(() => undefined);
-    console.error("[last:state] unreadable state file moved aside", aside, error);
-    return fresh();
+    const aside = `${file}.bad-${Date.now()}`;
+    await rename(file, aside).catch(() => undefined);
+    console.error("[last:state] unreadable file moved aside", aside, error);
+    return { data: empty(), mtimeMs: null };
   }
 }
 
-async function data(): Promise<Stored> {
-  if (store.data) return store.data;
-  store.loading ??= load().then((loaded) => {
-    store.data = loaded;
-    store.loading = null;
-    return loaded;
-  });
-  return store.loading;
+async function current<T>(
+  target: Doc<T>,
+  parse: (raw: unknown) => T,
+  empty: () => T,
+  onReload?: (data: T) => void,
+): Promise<T> {
+  if (target.data && !target.loading && (await mtimeOf(target)) === target.mtimeMs) {
+    return target.data;
+  }
+  target.loading ??= load(target, parse, empty).then(
+    (loaded) => {
+      const reloaded = target.data !== null;
+      target.data = loaded.data;
+      target.mtimeMs = loaded.mtimeMs;
+      target.loading = null;
+      if (reloaded) onReload?.(loaded.data);
+      return loaded.data;
+    },
+    (error: unknown) => {
+      target.loading = null;
+      throw error;
+    },
+  );
+  return target.loading;
 }
 
-async function persist(next: Stored) {
+function notifyState(state: SharedState) {
+  for (const listener of store.listeners) {
+    try {
+      listener(state);
+    } catch {
+      continue;
+    }
+  }
+}
+
+const readState = () => current(store.state, parseState, freshState, notifyState);
+const readDraftDoc = () => current<Drafts>(store.drafts, DraftsFileSchema.parse, () => ({}));
+const readSideDoc = () => current<Side>(store.side, parseSide, () => ({}));
+
+async function persist<T>(target: Doc<T>, next: T) {
   const dir = stateDir();
   await mkdir(dir, { mode: 0o700, recursive: true });
-  const tmp = path.join(dir, `state.json.${process.pid}.${Date.now()}.tmp`);
-  await writeFile(tmp, JSON.stringify(next, null, 2), { mode: 0o600 });
-  await rename(tmp, stateFile());
-}
-
-function shared(stored: Stored): SharedState {
-  return {
-    assignments: stored.assignments,
-    done: stored.done,
-    pins: stored.pins,
-    prefs: stored.prefs,
-    revision: stored.revision,
-    workstreams: stored.workstreams,
-  };
+  const file = fileOf(target);
+  const tmp = `${file}.${process.pid}.${randomUUID()}.tmp`;
+  const handle = await open(tmp, "w", 0o600);
+  try {
+    await handle.writeFile(JSON.stringify(next));
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+  await rename(tmp, file);
+  const dirHandle = await open(dir, "r").catch(() => null);
+  if (dirHandle) {
+    await dirHandle.sync().catch(() => undefined);
+    await dirHandle.close();
+  }
+  target.data = next;
+  target.mtimeMs = await mtimeOf(target);
 }
 
 function serial<T>(task: () => Promise<T>): Promise<T> {
@@ -118,55 +175,45 @@ function serial<T>(task: () => Promise<T>): Promise<T> {
   return run;
 }
 
-export async function readSharedState(): Promise<SharedState> {
-  return shared(await data());
+export function readSharedState(): Promise<SharedState> {
+  return readState();
 }
 
-export async function readDrafts(): Promise<Record<string, DraftEntry>> {
+export async function readDrafts(): Promise<Drafts> {
   const cutoff = Date.now() - DRAFT_MAX_AGE_MS;
   return Object.fromEntries(
-    Object.entries((await data()).drafts).filter(([, draft]) => draft.at > cutoff),
+    Object.entries(await readDraftDoc()).filter(([, draft]) => draft.at > cutoff),
   );
 }
 
 export function applyStateOp(op: StateOp): Promise<SharedState> {
   return serial(async () => {
-    const current = await data();
-    const base = shared(current);
+    const base = await readState();
     const reduced = reduceState(base, op, Date.now());
     if (reduced === base) return base;
-    const next: Stored = {
-      ...reduced,
-      drafts: current.drafts,
-      revision: current.revision + 1,
-      side: current.side,
-    };
-    await persist(next);
-    store.data = next;
-    const result = shared(next);
-    for (const listener of store.listeners) {
-      try {
-        listener(result);
-      } catch {
-        continue;
-      }
-    }
-    return result;
+    const next = { ...reduced, revision: base.revision + 1 };
+    await persist(store.state, next);
+    notifyState(next);
+    return next;
   });
 }
 
 export function writeDraft(scope: string, text: string): Promise<void> {
   return serial(async () => {
-    const current = await data();
-    if ((current.drafts[scope]?.text ?? "") === text) return;
-    const drafts = { ...current.drafts };
+    const drafts = { ...(await readDraftDoc()) };
+    if ((drafts[scope]?.text ?? "") === text) return;
     delete drafts[scope];
     if (text) drafts[scope] = { at: Date.now(), text };
     const keys = Object.keys(drafts);
     for (const key of keys.slice(0, Math.max(0, keys.length - DRAFT_LIMIT))) delete drafts[key];
-    const next = { ...current, drafts };
-    await persist(next);
-    store.data = next;
+    await persist(store.drafts, drafts);
+    for (const listener of store.draftListeners) {
+      try {
+        listener(scope, text);
+      } catch {
+        continue;
+      }
+    }
   });
 }
 
@@ -177,16 +224,23 @@ export function subscribeState(listener: (state: SharedState) => void) {
   };
 }
 
+export function subscribeDrafts(listener: (scope: string, text: string) => void) {
+  store.draftListeners.add(listener);
+  return () => {
+    store.draftListeners.delete(listener);
+  };
+}
+
 export async function workstreamPrompt(sessionId: string | undefined, workstreamId?: string) {
-  const current = await data();
-  const id = workstreamId ?? (sessionId ? current.assignments[sessionId] : undefined);
-  const workstream = id ? current.workstreams.find((item) => item.id === id) : undefined;
+  const state = await readState();
+  const id = workstreamId ?? (sessionId ? state.assignments[sessionId] : undefined);
+  const workstream = id ? state.workstreams.find((item) => item.id === id) : undefined;
   if (!workstream || !workstream.notes.trim()) return null;
   return `This session belongs to the workstream "${workstream.name}". Shared notes for the workstream, kept by the user across its sessions:\n\n${workstream.notes.trim()}`;
 }
 
 export async function readSide(sessionId: string): Promise<SideQuestion[]> {
-  return (await data()).side[sessionId] ?? [];
+  return (await readSideDoc())[sessionId] ?? [];
 }
 
 export function updateSide(
@@ -194,16 +248,13 @@ export function updateSide(
   mutate: (items: SideQuestion[]) => SideQuestion[],
 ): Promise<SideQuestion[]> {
   return serial(async () => {
-    const current = await data();
-    const items = mutate(current.side[sessionId] ?? []).slice(-SIDE_ITEMS);
-    const side = { ...current.side };
+    const side = { ...(await readSideDoc()) };
+    const items = mutate(side[sessionId] ?? []).slice(-SIDE_ITEMS);
     delete side[sessionId];
     side[sessionId] = items;
     const keys = Object.keys(side);
     for (const key of keys.slice(0, Math.max(0, keys.length - SIDE_SESSIONS))) delete side[key];
-    const next = { ...current, side };
-    await persist(next);
-    store.data = next;
+    await persist(store.side, side);
     for (const listener of store.sideListeners) {
       try {
         listener(sessionId, items);

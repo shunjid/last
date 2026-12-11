@@ -41,7 +41,9 @@ export function currentShared(): SharedState {
 }
 
 export function receiveState(next: SharedState) {
-  if (!confirmed || next.revision >= confirmed.revision) confirmed = next;
+  if (!confirmed || next.epoch !== confirmed.epoch || next.revision >= confirmed.revision) {
+    confirmed = next;
+  }
   recompute();
 }
 
@@ -71,6 +73,12 @@ function seed(initialState: SharedState, initialDrafts: Record<string, DraftEntr
   }
   drafts ??= { ...initialDrafts };
   return null;
+}
+
+export function receiveDraft(scope: string, text: string) {
+  if (!drafts) return;
+  if (text) drafts[scope] = { at: Date.now(), text };
+  else delete drafts[scope];
 }
 
 export function seededDrafts(): Record<string, DraftEntry> {

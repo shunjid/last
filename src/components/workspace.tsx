@@ -105,7 +105,7 @@ export function Workspace({
   useSessionList(setPushed);
 
   useEffect(() => {
-    migrateLocalStorage();
+    void migrateLocalStorage();
   }, []);
 
   const liveSessions = pushed?.sessions ?? sessions;
