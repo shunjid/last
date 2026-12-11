@@ -3,6 +3,9 @@ import { DEFAULT_MODEL, type SharedState, type StateOp } from "./types";
 export const MODE_KEY = "last-server-mode";
 export const SCHEME_KEY = "last-server-color-scheme";
 
+export const AGENT_RAIL_MIN = 25;
+export const AGENT_RAIL_MAX = 80;
+
 export const MAX_PINS = 200;
 export const MAX_WORKSTREAMS = 200;
 export const MAX_ASSIGNMENTS = 5_000;

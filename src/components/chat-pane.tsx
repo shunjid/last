@@ -289,7 +289,7 @@ export function ChatPane({
   const sideItems = useSideQuestions(sideSessionId);
   const [sideOpen, setSideOpen] = useState(false);
 
-  const [agentOpen, setAgentOpen] = useState<string | null>(null);
+  const [agentPanel, setAgentPanel] = useState<{ agentId: string | null } | null>(null);
   const agents = useAgentFeed(sideSessionId);
   const detailAgents = detail?.agents;
   useEffect(() => {
@@ -298,16 +298,21 @@ export function ChatPane({
   const agentsActive = busy || serverBusy || terminalBusy || view.activity !== null;
 
   const openSide = useCallback(() => {
-    setAgentOpen(null);
+    setAgentPanel(null);
     setSideOpen(true);
   }, []);
 
   const openAgent = useCallback((agentId: string) => {
     setSideOpen(false);
-    setAgentOpen(agentId);
+    setAgentPanel({ agentId });
   }, []);
 
-  const closeAgent = useCallback(() => setAgentOpen(null), []);
+  const openAgents = useCallback(() => {
+    setSideOpen(false);
+    setAgentPanel({ agentId: null });
+  }, []);
+
+  const closeAgent = useCallback(() => setAgentPanel(null), []);
 
   const agentsContext = useMemo(
     () => ({
@@ -401,6 +406,7 @@ export function ChatPane({
                     }
                   : undefined
               }
+              onOpenAgents={agents.length > 0 && !agentPanel ? openAgents : undefined}
               onOpenPalette={onOpenPalette}
               onOpenSideQuestions={!sideOpen && sideItems.length > 0 ? openSide : undefined}
               onToggleSidebar={onToggleSidebar}
@@ -444,7 +450,14 @@ export function ChatPane({
           )}
 
           <div className={styles.bottom} onFocus={showBars} ref={bottomRef}>
-            {!fresh && <AgentsStrip active={agentsActive} agents={agents} onOpen={openAgent} />}
+            {!fresh && (
+              <AgentsStrip
+                active={agentsActive}
+                agents={agents}
+                onOpen={openAgent}
+                onOverview={openAgents}
+              />
+            )}
             {!typingInDeck && composer}
           </div>
 
@@ -476,11 +489,12 @@ export function ChatPane({
           />
         )}
 
-        {agentOpen && sideSessionId && (
+        {agentPanel && sideSessionId && (
           <AgentDrawer
             active={agentsActive}
-            agentId={agentOpen}
+            agentId={agentPanel.agentId}
             agents={agents}
+            onBack={openAgents}
             onClose={closeAgent}
             onSelect={openAgent}
             sessionId={sideSessionId}

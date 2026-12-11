@@ -15,10 +15,12 @@ export function AgentsStrip({
   active,
   agents,
   onOpen,
+  onOverview,
 }: {
   active: boolean;
   agents: AgentSummary[];
   onOpen: (agentId: string) => void;
+  onOverview: () => void;
 }) {
   const compact = useMediaQuery(COMPACT_QUERY);
   const keyboard = useKeyboardInset() > 0;
@@ -48,11 +50,12 @@ export function AgentsStrip({
   return (
     <div className={styles.dock}>
       <div aria-label="Running agents" className={styles.bar} role="group">
-        <div className={styles.top}>
+        <button className={styles.top} onClick={onOverview} type="button">
           <span aria-hidden className={styles.pulse} />
           <span className={styles.headline}>{headline}</span>
           {done > 0 && <span className={styles.done}>· {done} done</span>}
-        </div>
+          <span className={styles.overview}>See all</span>
+        </button>
         {shown.map((agent) => (
           <button
             className={styles.row}
