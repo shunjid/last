@@ -1,57 +1,57 @@
 "use client";
 
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
 
-import { MAX_SIDE_HISTORY } from "@/lib/types";
+import type { SideQuestion } from "@/lib/types";
 
-import { askSideQuestion } from "./api";
-import { localId } from "./thread";
+import { askSideQuestion, getSideQuestions } from "./api";
 
-export type SideQuestion = {
-  id: string;
-  question: string;
-  status: "asking" | "answered" | "failed";
-  text: string;
-};
+export type { SideQuestion };
 
 const EMPTY: SideQuestion[] = [];
 const threads = new Map<string, SideQuestion[]>();
+const loaded = new Set<string>();
 const listeners = new Set<() => void>();
 
 function emit() {
   for (const listener of listeners) listener();
 }
 
-function settle(sessionId: string, id: string, patch: Pick<SideQuestion, "status" | "text">) {
-  const list = threads.get(sessionId);
-  if (!list) return;
-  threads.set(
-    sessionId,
-    list.map((item) => (item.id === id ? { ...item, ...patch } : item)),
-  );
+export function receiveSide(sessionId: string, items: SideQuestion[]) {
+  loaded.add(sessionId);
+  threads.set(sessionId, items);
   emit();
 }
 
 export function askSide(sessionId: string, question: string) {
-  const list = threads.get(sessionId) ?? EMPTY;
-  const history = list
-    .filter((item) => item.status === "answered")
-    .slice(-MAX_SIDE_HISTORY)
-    .map((item) => ({ question: item.question, response: item.text }));
-  const id = localId("side");
-  threads.set(sessionId, [...list, { id, question, status: "asking", text: "" }]);
-  emit();
-  askSideQuestion({ history, question, sessionId })
-    .then(({ response }) => settle(sessionId, id, { status: "answered", text: response }))
-    .catch((error: unknown) =>
-      settle(sessionId, id, {
+  askSideQuestion({ question, sessionId }).catch((error: unknown) => {
+    if (threads.get(sessionId)?.some((item) => item.question === question)) return;
+    receiveSide(sessionId, [
+      ...(threads.get(sessionId) ?? EMPTY),
+      {
+        id: `failed-${Date.now()}`,
+        question,
         status: "failed",
         text: error instanceof Error ? error.message : "Claude couldn't answer that.",
-      }),
-    );
+      },
+    ]);
+  });
 }
 
 export function useSideQuestions(sessionId: string | null): SideQuestion[] {
+  useEffect(() => {
+    if (!sessionId || loaded.has(sessionId)) return;
+    let cancelled = false;
+    getSideQuestions(sessionId)
+      .then(({ items }) => {
+        if (!cancelled && !loaded.has(sessionId)) receiveSide(sessionId, items);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionId]);
+
   const subscribe = useCallback((listener: () => void) => {
     listeners.add(listener);
     return () => {

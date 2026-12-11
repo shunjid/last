@@ -132,7 +132,7 @@ design.
 Everything LAST keeps outside Claude Code's own files lives on the server, in
 `~/.last/state.json` (`LAST_STATE_DIR` moves the directory): workstreams, which session belongs to
 which workstream, pins, sessions marked done, preferences (model, effort, theme, notifications, agent
-rail width) and composer drafts. The browser keeps none of it in `localStorage` or `sessionStorage`,
+rail width), composer drafts and the `/btw` side-question history of recent sessions. The browser keeps none of it in `localStorage` or `sessionStorage`,
 so every device that reaches the server sees the same sidebar. Changes go through `POST /api/state`
 and are pushed to every open tab on the session-list stream as a `state` frame. The file is written
 atomically with mode `0600`; an unreadable file is moved aside and LAST starts fresh.

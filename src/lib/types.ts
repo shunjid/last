@@ -197,6 +197,7 @@ export type LiveFrame =
   | { t: "sessions"; sessions: SessionSummary[]; projects: ProjectSummary[] }
   | { t: "run"; run: ServerRun | null }
   | { t: "state"; state: SharedState }
+  | { t: "side"; sessionId: string; items: SideQuestion[] }
   | { t: "ping" };
 
 export type PermissionAsk = {
@@ -322,7 +323,6 @@ export type SideQuestionTurn = { question: string; response: string };
 export type SideQuestionBody = {
   sessionId: string;
   question: string;
-  history: SideQuestionTurn[];
 };
 
 export type RunOptionsBody = {
@@ -382,3 +382,10 @@ export type StateOp =
   | { op: "prefs"; prefs: Partial<Prefs> };
 
 export type DraftEntry = { at: number; text: string };
+
+export type SideQuestion = {
+  id: string;
+  question: string;
+  status: "asking" | "answered" | "failed";
+  text: string;
+};

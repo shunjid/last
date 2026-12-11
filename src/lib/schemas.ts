@@ -7,7 +7,6 @@ import {
   MAX_IMAGE_CHARS,
   MAX_IMAGES,
   MAX_IMAGES_CHARS,
-  MAX_SIDE_HISTORY,
 } from "./types";
 
 export const MAX_PROMPT_CHARS = 100_000;
@@ -106,10 +105,6 @@ export const SendNowBodySchema = z
   .refine(hasContent, { message: "prompt or images are required" });
 
 export const SideQuestionBodySchema = z.strictObject({
-  history: z
-    .array(z.strictObject({ question: PromptSchema, response: PromptSchema }))
-    .max(MAX_SIDE_HISTORY)
-    .default([]),
   question: PromptSchema.min(1),
   sessionId: SessionIdSchema,
 });
@@ -190,6 +185,19 @@ export const StoredStateSchema = z.object({
     })
     .catch({ agentRail: 50, effort: "auto", model: "default", notify: false, theme: "system" }),
   revision: z.number().int().nonnegative().catch(0),
+  side: z
+    .record(
+      z.string(),
+      z.array(
+        z.object({
+          id: z.string(),
+          question: z.string(),
+          status: z.enum(["asking", "answered", "failed"]),
+          text: z.string(),
+        }),
+      ),
+    )
+    .catch({}),
   workstreams: z
     .array(
       z.object({

@@ -9,7 +9,7 @@ import type { LiveFrame, SessionSummary, ThreadOp } from "@/lib/types";
 import { fetchSessions, groupProjects } from "./sessions";
 import { feedLine, findTranscriptFile, ThreadBuilder } from "./transcript";
 import { watchAllRuns } from "./run-watch";
-import { readSharedState, subscribeState } from "./state";
+import { readSharedState, subscribeSide, subscribeState } from "./state";
 import { subscribeToTranscripts } from "./watcher";
 
 const CHUNK_BYTES = 4 * 1024 * 1024;
@@ -67,6 +67,7 @@ type ListChannel = {
   unwatch: (() => void) | null;
   unwatchRuns: (() => void) | null;
   unwatchState: (() => void) | null;
+  unwatchSide: (() => void) | null;
 };
 
 type Hub = {
@@ -93,6 +94,7 @@ const hub: Hub =
       unwatch: null,
       unwatchRuns: null,
       unwatchState: null,
+      unwatchSide: null,
     },
     pending: new Map(),
     seq: 0,
@@ -533,6 +535,18 @@ export function attachList(sink: LiveSink) {
 
   if (!channel.unwatch) channel.unwatch = subscribeToTranscripts(scheduleList);
   if (!channel.unwatchRuns) channel.unwatchRuns = watchAllRuns(scheduleList);
+  if (!channel.unwatchSide) {
+    channel.unwatchSide = subscribeSide((sessionId, items) => {
+      const text = encodeFrame({ items, sessionId, t: "side" });
+      for (const listener of channel.sinks) {
+        try {
+          listener(text);
+        } catch {
+          continue;
+        }
+      }
+    });
+  }
   if (!channel.unwatchState) {
     channel.unwatchState = subscribeState((state) => {
       const text = encodeFrame({ state, t: "state" });
@@ -569,6 +583,8 @@ export function attachList(sink: LiveSink) {
     channel.unwatchRuns = null;
     channel.unwatchState?.();
     channel.unwatchState = null;
+    channel.unwatchSide?.();
+    channel.unwatchSide = null;
     if (channel.timer) clearTimeout(channel.timer);
     if (channel.poll) clearInterval(channel.poll);
     channel.timer = null;
