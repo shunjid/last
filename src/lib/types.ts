@@ -196,6 +196,7 @@ export type LiveFrame =
   | { t: "pulse"; sessionId: string; pulse: SessionPulse | null }
   | { t: "sessions"; sessions: SessionSummary[]; projects: ProjectSummary[] }
   | { t: "run"; run: ServerRun | null }
+  | { t: "state"; state: SharedState }
   | { t: "ping" };
 
 export type PermissionAsk = {
@@ -299,6 +300,7 @@ export type ChatRequestBody = {
   permissionMode: PermissionMode;
   model?: string;
   effort?: EffortLevel;
+  workstreamId?: string;
 };
 
 export type PermissionDecisionBody = {
@@ -334,3 +336,49 @@ export type RunOptionsBody = {
 export type QuestionDecisionBody =
   | { streamId: string; requestId: string; decision: "answer"; answers: Record<string, string> }
   | { streamId: string; requestId: string; decision: "cancel" };
+
+export type ThemeMode = "light" | "dark" | "system";
+
+export type Workstream = {
+  id: string;
+  name: string;
+  color: string;
+  notes: string;
+  createdAt: number;
+  archived: boolean;
+};
+
+export type Prefs = {
+  model: string;
+  effort: string;
+  theme: ThemeMode;
+  notify: boolean;
+  agentRail: number;
+};
+
+export type SharedState = {
+  revision: number;
+  workstreams: Workstream[];
+  assignments: Record<string, string>;
+  pins: string[];
+  done: string[];
+  prefs: Prefs;
+};
+
+export type StateOp =
+  | { op: "pin"; sessionId: string; pinned: boolean }
+  | { op: "done"; sessionId: string; done: boolean }
+  | { op: "assign"; sessionId: string; workstreamId: string | null }
+  | { op: "create-workstream"; id: string; name: string; color: string; sessionId?: string }
+  | {
+      op: "update-workstream";
+      id: string;
+      name?: string;
+      color?: string;
+      notes?: string;
+      archived?: boolean;
+    }
+  | { op: "delete-workstream"; id: string }
+  | { op: "prefs"; prefs: Partial<Prefs> };
+
+export type DraftEntry = { at: number; text: string };

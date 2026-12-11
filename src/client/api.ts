@@ -9,7 +9,9 @@ import type {
   SendNowBody,
   SessionDetail,
   SessionSummary,
+  SharedState,
   SideQuestionBody,
+  StateOp,
   StreamFrame,
 } from "@/lib/types";
 
@@ -93,6 +95,25 @@ export async function updateRunOptions(body: RunOptionsBody) {
   const response = await fetch("/api/options", {
     body: JSON.stringify(body),
     headers: JSON_HEADERS,
+    method: "POST",
+  });
+  return unwrap<{ ok: true }>(response);
+}
+
+export async function postStateOp(op: StateOp) {
+  const response = await fetch("/api/state", {
+    body: JSON.stringify(op),
+    headers: JSON_HEADERS,
+    method: "POST",
+  });
+  return unwrap<SharedState>(response);
+}
+
+export async function saveDraft(scope: string, text: string) {
+  const response = await fetch("/api/drafts", {
+    body: JSON.stringify({ scope, text }),
+    headers: JSON_HEADERS,
+    keepalive: text.length < 60_000,
     method: "POST",
   });
   return unwrap<{ ok: true }>(response);

@@ -92,8 +92,9 @@ The brand colour is emerald. MUI ships no emerald palette, so the scale in `src/
 dark pick different steps off that one scale: the brand fill is emerald-700 on white and emerald-500
 on black, because a single step cannot clear the contrast bar on both.
 
-Theme switching goes through MUI's `useColorScheme`. The mode is stored in `localStorage` and applied
-to `<html data-theme>` before hydration by `InitColorSchemeScript`, so there is no flash on reload.
+Theme switching goes through MUI's `useColorScheme`. The mode is stored on the server with the other
+preferences (see LAST state below) through a custom `storageManager`, and the root layout hands it to
+`InitColorSchemeScript` as the default mode, so there is no flash on reload.
 
 Responsive layout has two breakpoints: 900px turns the sidebar into a drawer, 640px is the phone
 layout. Both live in the CSS modules, and `src/client/use-media-query.ts` mirrors them for the few
@@ -125,6 +126,19 @@ Security Policy, and the image optimizer is turned off.
 That `Host` allowlist stops remote hosts and stops web pages in your browser. It does not stop
 another local process, and it does not stop another logged-in user. There is no authentication, by
 design.
+
+## LAST state
+
+Everything LAST keeps outside Claude Code's own files lives on the server, in
+`~/.last/state.json` (`LAST_STATE_DIR` moves the directory): workstreams, which session belongs to
+which workstream, pins, sessions marked done, preferences (model, effort, theme, notifications, agent
+rail width) and composer drafts. The browser keeps none of it in `localStorage` or `sessionStorage`,
+so every device that reaches the server sees the same sidebar. Changes go through `POST /api/state`
+and are pushed to every open tab on the session-list stream as a `state` frame. The file is written
+atomically with mode `0600`; an unreadable file is moved aside and LAST starts fresh.
+
+Notification permission is the one exception. The on/off preference is shared, but each browser
+still has to grant permission itself.
 
 ## Settings files
 

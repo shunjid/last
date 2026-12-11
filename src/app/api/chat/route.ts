@@ -24,6 +24,7 @@ import { FrameMapper } from "@/server/sdk-frames";
 import { answersSendNow } from "@/server/send-now";
 import { invalidateCwdAllowlist, resolveChatCwd } from "@/server/sessions";
 import { settingSources } from "@/server/settings";
+import { applyStateOp, workstreamPrompt } from "@/server/state";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,7 +43,9 @@ export async function POST(request: Request) {
     return Response.json({ error: resolved.reason }, { status: 400 });
   }
 
-  const { effort, images, model, permissionMode, prompt, sessionId } = body.data;
+  const { effort, images, model, permissionMode, prompt, sessionId, workstreamId } = body.data;
+  const newInWorkstream = sessionId ? undefined : workstreamId;
+  const systemPrompt = await workstreamPrompt(sessionId, newInWorkstream).catch(() => null);
   const cwd = resolved.cwd;
   const useModel = model && model !== DEFAULT_MODEL ? model : undefined;
   const useEffort =
@@ -120,6 +123,7 @@ export async function POST(request: Request) {
         ...(useModel ? { model: useModel } : {}),
         ...(useEffort ? { effort: useEffort } : {}),
         ...(sessionId ? { resume: sessionId } : {}),
+        ...(systemPrompt ? { systemPrompt } : {}),
       };
 
       const run = async () => {
@@ -142,6 +146,13 @@ export async function POST(request: Request) {
                 state.liveSessionId = frame.sessionId;
                 registerQuery(frame.sessionId, runner);
                 announceRun(frame.sessionId);
+                if (newInWorkstream) {
+                  void applyStateOp({
+                    op: "assign",
+                    sessionId: frame.sessionId,
+                    workstreamId: newInWorkstream,
+                  }).catch((error: unknown) => console.error("[last:state]", error));
+                }
               }
               if (frame.t === "mode") setStreamMode(state, frame.mode);
               send(frame);

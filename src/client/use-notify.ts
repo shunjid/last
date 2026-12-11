@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 
 import type { SessionSummary } from "@/lib/types";
 
-const STORAGE_KEY = "last-notify";
+import { currentShared, dispatch, subscribeShared } from "./shared-state";
 
 export type Notify = {
   blocked: boolean;
@@ -18,30 +18,22 @@ function supported(): boolean {
 }
 
 function stored(): boolean {
-  try {
-    return window.localStorage.getItem(STORAGE_KEY) === "on";
-  } catch {
-    return false;
-  }
+  return currentShared().prefs.notify;
 }
 
 function remember(on: boolean) {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, on ? "on" : "off");
-  } catch {
-    // Private mode and the like. The preference just will not survive a reload.
-  }
   for (const listener of listeners) listener();
+  if (currentShared().prefs.notify !== on) void dispatch({ op: "prefs", prefs: { notify: on } });
 }
 
-// Permission and the stored preference live outside React, and the server knows
-// neither, so they are read through a store rather than hydrated into state.
 const listeners = new Set<() => void>();
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
+  const unshared = subscribeShared(listener);
   return () => {
     listeners.delete(listener);
+    unshared();
   };
 }
 
@@ -151,7 +143,7 @@ export function useNotify(
 
   const toggle = useCallback(() => {
     if (!supported()) return;
-    if (on) {
+    if (on && Notification.permission === "granted") {
       remember(false);
       return;
     }
@@ -161,7 +153,8 @@ export function useNotify(
     }
     // Must stay inside the click: iOS only grants from a user gesture.
     void Notification.requestPermission().then((result) => {
-      remember(result === "granted");
+      if (result === "granted") remember(true);
+      else for (const listener of listeners) listener();
     });
   }, [on]);
 
