@@ -6,18 +6,25 @@ import path from "node:path";
 
 import { StoredStateSchema } from "@/lib/schemas";
 import { EMPTY_STATE, reduceState } from "@/lib/shared-state";
-import type { DraftEntry, SharedState, StateOp } from "@/lib/types";
+import type { DraftEntry, SharedState, SideQuestion, StateOp } from "@/lib/types";
 
 const DRAFT_LIMIT = 40;
 const DRAFT_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1_000;
+const SIDE_SESSIONS = 30;
+const SIDE_ITEMS = 40;
+const RESTARTED = "LAST restarted before Claude answered. Ask it again.";
 
-type Stored = SharedState & { drafts: Record<string, DraftEntry> };
+type Stored = SharedState & {
+  drafts: Record<string, DraftEntry>;
+  side: Record<string, SideQuestion[]>;
+};
 
 type Store = {
   data: Stored | null;
   loading: Promise<Stored> | null;
   queue: Promise<unknown>;
   listeners: Set<(state: SharedState) => void>;
+  sideListeners: Set<(sessionId: string, items: SideQuestion[]) => void>;
 };
 
 declare global {
@@ -30,6 +37,7 @@ const store: Store =
     data: null,
     listeners: new Set(),
     loading: null,
+    sideListeners: new Set(),
     queue: Promise.resolve(),
   });
 
@@ -42,7 +50,18 @@ function stateFile() {
 }
 
 function fresh(): Stored {
-  return { ...EMPTY_STATE, drafts: {} };
+  return { ...EMPTY_STATE, drafts: {}, side: {} };
+}
+
+function settleStale(side: Record<string, SideQuestion[]>) {
+  return Object.fromEntries(
+    Object.entries(side).map(([sessionId, items]) => [
+      sessionId,
+      items.map((item) =>
+        item.status === "asking" ? { ...item, status: "failed" as const, text: RESTARTED } : item,
+      ),
+    ]),
+  );
 }
 
 async function load(): Promise<Stored> {
@@ -54,7 +73,8 @@ async function load(): Promise<Stored> {
     throw error;
   }
   try {
-    return StoredStateSchema.parse(JSON.parse(raw));
+    const parsed = StoredStateSchema.parse(JSON.parse(raw));
+    return { ...parsed, side: settleStale(parsed.side) };
   } catch (error) {
     const aside = `${stateFile()}.bad-${Date.now()}`;
     await rename(stateFile(), aside).catch(() => undefined);
@@ -115,7 +135,12 @@ export function applyStateOp(op: StateOp): Promise<SharedState> {
     const base = shared(current);
     const reduced = reduceState(base, op, Date.now());
     if (reduced === base) return base;
-    const next: Stored = { ...reduced, drafts: current.drafts, revision: current.revision + 1 };
+    const next: Stored = {
+      ...reduced,
+      drafts: current.drafts,
+      revision: current.revision + 1,
+      side: current.side,
+    };
     await persist(next);
     store.data = next;
     const result = shared(next);
@@ -158,4 +183,41 @@ export async function workstreamPrompt(sessionId: string | undefined, workstream
   const workstream = id ? current.workstreams.find((item) => item.id === id) : undefined;
   if (!workstream || !workstream.notes.trim()) return null;
   return `This session belongs to the workstream "${workstream.name}". Shared notes for the workstream, kept by the user across its sessions:\n\n${workstream.notes.trim()}`;
+}
+
+export async function readSide(sessionId: string): Promise<SideQuestion[]> {
+  return (await data()).side[sessionId] ?? [];
+}
+
+export function updateSide(
+  sessionId: string,
+  mutate: (items: SideQuestion[]) => SideQuestion[],
+): Promise<SideQuestion[]> {
+  return serial(async () => {
+    const current = await data();
+    const items = mutate(current.side[sessionId] ?? []).slice(-SIDE_ITEMS);
+    const side = { ...current.side };
+    delete side[sessionId];
+    side[sessionId] = items;
+    const keys = Object.keys(side);
+    for (const key of keys.slice(0, Math.max(0, keys.length - SIDE_SESSIONS))) delete side[key];
+    const next = { ...current, side };
+    await persist(next);
+    store.data = next;
+    for (const listener of store.sideListeners) {
+      try {
+        listener(sessionId, items);
+      } catch {
+        continue;
+      }
+    }
+    return items;
+  });
+}
+
+export function subscribeSide(listener: (sessionId: string, items: SideQuestion[]) => void) {
+  store.sideListeners.add(listener);
+  return () => {
+    store.sideListeners.delete(listener);
+  };
 }

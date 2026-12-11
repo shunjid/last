@@ -10,6 +10,7 @@ import type {
   SessionDetail,
   SessionSummary,
   SharedState,
+  SideQuestion,
   SideQuestionBody,
   StateOp,
   StreamFrame,
@@ -89,6 +90,13 @@ export async function askSideQuestion(body: SideQuestionBody) {
     method: "POST",
   });
   return unwrap<{ response: string }>(response);
+}
+
+export async function getSideQuestions(sessionId: string) {
+  const response = await fetch(`/api/side-question?session=${encodeURIComponent(sessionId)}`, {
+    headers: JSON_HEADERS,
+  });
+  return unwrap<{ items: SideQuestion[] }>(response);
 }
 
 export async function updateRunOptions(body: RunOptionsBody) {
