@@ -10,6 +10,7 @@ import { COMPACT_QUERY, useMediaQuery } from "@/client/use-media-query";
 import { useModels } from "@/client/use-models";
 import { useNotify } from "@/client/use-notify";
 import { useSessionList, type SessionListPush } from "@/client/use-session-list";
+import { useSharedState } from "@/client/shared-state";
 import {
   DEFAULT_MODE,
   type FolderChoice,
@@ -21,13 +22,15 @@ import {
 import { ChatPane } from "./chat-pane";
 import { CommandPalette } from "./command-palette";
 import { FolderPicker } from "./folder-picker";
-import { Sidebar } from "./sidebar";
+import { MissionControl } from "./mission-control";
+import { Sidebar, type SidebarView } from "./sidebar";
+import { WorkstreamBoard } from "./workstream-board";
 import styles from "./workspace.module.css";
 
-type Pane = { cwd: string; draftId: string; sessionId: string | null };
+type Pane = { cwd: string; draftId: string; sessionId: string | null; workstreamId: string | null };
 
-function newPane(cwd: string, sessionId: string | null): Pane {
-  return { cwd, draftId: nextDraftId(), sessionId };
+function newPane(cwd: string, sessionId: string | null, workstreamId: string | null = null): Pane {
+  return { cwd, draftId: nextDraftId(), sessionId, workstreamId };
 }
 
 function initialPane(
@@ -37,8 +40,9 @@ function initialPane(
   startCwd: string | null,
   startNew: boolean,
   startSession: string | null,
+  startWorkstream: string | null,
 ): Pane {
-  if (startNew) return newPane(startCwd ?? projects[0]?.cwd ?? home, null);
+  if (startNew) return newPane(startCwd ?? projects[0]?.cwd ?? home, null, startWorkstream);
   // A notification click can open the app straight onto a session.
   const asked = startSession
     ? sessions.find((session) => session.sessionId === startSession)
@@ -69,9 +73,16 @@ export function Workspace({
     askedCwdRaw && folders.some((folder) => folder.cwd === askedCwdRaw) ? askedCwdRaw : null;
 
   const askedSession = searchParams.get("session");
+  const shared = useSharedState();
+  const askedWorkstreamRaw = searchParams.get("workstream");
+  const askedWorkstream = shared.workstreams.some(
+    (workstream) => workstream.id === askedWorkstreamRaw,
+  )
+    ? askedWorkstreamRaw
+    : null;
 
   const [pane, setPane] = useState<Pane>(() =>
-    initialPane(sessions, projects, home, askedCwd, askedNew, askedSession),
+    initialPane(sessions, projects, home, askedCwd, askedNew, askedSession, askedWorkstream),
   );
   const [createdId, setCreatedId] = useState<string | null>(null);
   const [pushed, setPushed] = useState<SessionListPush | null>(null);
@@ -81,7 +92,8 @@ export function Workspace({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [groupScope, setGroupScope] = useState<{ cwd: string; label: string } | null>(null);
+  const [pickerWorkstream, setPickerWorkstream] = useState<string | null>(null);
+  const [view, setView] = useState<SidebarView>({ kind: "chat" });
   const [mode, setMode] = useState<PermissionMode>(DEFAULT_MODE);
   const models = useModels();
   const compact = useMediaQuery(COMPACT_QUERY);
@@ -101,7 +113,12 @@ export function Workspace({
   const activeSessionId = pane.sessionId ?? createdId;
 
   const target = useMemo<ChatTarget>(
-    () => ({ cwd: pane.cwd, draftId: pane.draftId, sessionId: pane.sessionId }),
+    () => ({
+      cwd: pane.cwd,
+      draftId: pane.draftId,
+      sessionId: pane.sessionId,
+      workstreamId: pane.workstreamId,
+    }),
     [pane],
   );
 
@@ -119,6 +136,12 @@ export function Workspace({
     setCreatedId(null);
     setPane(newPane(session.cwd ?? session.project, session.sessionId));
     setPaneKey((value) => value + 1);
+    setView({ kind: "chat" });
+    setDrawerOpen(false);
+  }, []);
+
+  const openView = useCallback((next: SidebarView) => {
+    setView(next);
     setDrawerOpen(false);
   }, []);
 
@@ -132,10 +155,11 @@ export function Workspace({
 
   const notify = useNotify(liveSessions, activeSessionId, openSessionId);
 
-  const newChatIn = useCallback((cwd: string) => {
+  const newChatIn = useCallback((cwd: string, workstreamId: string | null = null) => {
     setCreatedId(null);
-    setPane(newPane(cwd, null));
+    setPane(newPane(cwd, null, workstreamId));
     setPaneKey((value) => value + 1);
+    setView({ kind: "chat" });
     setDrawerOpen(false);
   }, []);
 
@@ -148,22 +172,38 @@ export function Workspace({
   );
 
   const pickFolder = useCallback(
-    (cwd: string) => {
+    (cwd: string, workstreamId: string | null) => {
       setPickerOpen(false);
-      newChatIn(cwd);
+      newChatIn(cwd, workstreamId);
     },
     [newChatIn],
   );
 
-  const newChat = useCallback(() => {
+  const newChat = useCallback((workstreamId: string | null = null) => {
     setDrawerOpen(false);
+    setPickerWorkstream(workstreamId);
     setPickerOpen(true);
   }, []);
+
+  const setDraftWorkstream = useCallback((workstreamId: string | null) => {
+    setPane((current) => (current.sessionId ? current : { ...current, workstreamId }));
+  }, []);
+
+  const workstreamCwds = useMemo(() => {
+    const byWorkstream: Record<string, string[]> = {};
+    for (const session of liveSessions) {
+      const id = shared.assignments[session.sessionId];
+      if (!id || !session.cwd) continue;
+      const list = (byWorkstream[id] ??= []);
+      if (!list.includes(session.cwd)) list.push(session.cwd);
+    }
+    return byWorkstream;
+  }, [liveSessions, shared.assignments]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
-        if (!compact || !drawerOpen || paletteOpen || pickerOpen || groupScope) return;
+        if (!compact || !drawerOpen || paletteOpen || pickerOpen) return;
         event.preventDefault();
         event.stopPropagation();
         setDrawerOpen(false);
@@ -173,7 +213,6 @@ export function Workspace({
       if (!event.metaKey && !event.ctrlKey) return;
       const key = event.key.toLowerCase();
       if (key === "k") {
-        if (groupScope) return;
         event.preventDefault();
         setPaletteOpen((value) => !value);
       } else if (key === "b") {
@@ -185,7 +224,7 @@ export function Workspace({
 
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [compact, drawerOpen, groupScope, paletteOpen, pickerOpen]);
+  }, [compact, drawerOpen, paletteOpen, pickerOpen]);
 
   return (
     <div
@@ -202,60 +241,80 @@ export function Workspace({
 
       <div className={styles.rail}>
         <Sidebar
-          activeSessionId={activeSessionId}
-          home={home}
+          activeSessionId={view.kind === "chat" ? activeSessionId : null}
+          activeView={view}
           loadError={loadError}
-          onBrowseGroup={setGroupScope}
+          notify={notify}
+          onBrowseProjects={() => {
+            setDrawerOpen(false);
+            setPaletteOpen(true);
+          }}
           onJump={() => {
             setDrawerOpen(false);
             setPaletteOpen(true);
           }}
-          notify={notify}
           onNewChat={newChat}
+          onOpenMission={() => openView({ kind: "mission" })}
+          onOpenWorkstream={(id) => openView({ id, kind: "workstream" })}
           onSelect={openSession}
           onToggle={() => setRailOpen(false)}
           sessions={liveSessions}
         />
       </div>
 
-      <ChatPane
-        attention={attention}
-        home={home}
-        key={paneKey}
-        mode={mode}
-        models={models}
-        onModeChange={setMode}
-        onOpenPalette={() => setPaletteOpen(true)}
-        onReadingChange={setReading}
-        onSessionCreated={onSessionCreated}
-        onToggleSidebar={() => setRailOpen(true)}
-        sidebarHidden={railHidden || reading}
-        summary={summary}
-        target={target}
-      />
+      {view.kind === "mission" && (
+        <MissionControl
+          attention={attention}
+          onNewChat={() => newChat(null)}
+          onOpenWorkstream={(id) => openView({ id, kind: "workstream" })}
+          onSelect={openSession}
+          onToggleSidebar={() => setRailOpen(true)}
+          sessions={liveSessions}
+          sidebarHidden={railHidden}
+        />
+      )}
+
+      {view.kind === "workstream" && (
+        <WorkstreamBoard
+          attention={attention}
+          key={view.id}
+          onClosed={() => openView({ kind: "chat" })}
+          onNewChat={(id) => newChat(id)}
+          onSelect={openSession}
+          onToggleSidebar={() => setRailOpen(true)}
+          sessions={liveSessions}
+          sidebarHidden={railHidden}
+          workstreamId={view.id}
+        />
+      )}
+
+      {view.kind === "chat" && (
+        <ChatPane
+          attention={attention}
+          home={home}
+          key={paneKey}
+          mode={mode}
+          models={models}
+          onDraftWorkstream={setDraftWorkstream}
+          onModeChange={setMode}
+          onOpenPalette={() => setPaletteOpen(true)}
+          onReadingChange={setReading}
+          onSessionCreated={onSessionCreated}
+          onToggleSidebar={() => setRailOpen(true)}
+          sidebarHidden={railHidden || reading}
+          summary={summary}
+          target={target}
+        />
+      )}
 
       {paletteOpen && (
         <CommandPalette
           onClose={() => setPaletteOpen(false)}
-          onNewChat={newChat}
+          onNewChat={() => newChat(null)}
           onNewChatIn={(project) => newChatIn(project.cwd)}
           onSelect={openSession}
           projects={liveProjects}
           sessions={liveSessions}
-        />
-      )}
-
-      {groupScope && (
-        <CommandPalette
-          onClose={() => setGroupScope(null)}
-          onNewChat={newChat}
-          onNewChatIn={(project) => newChatIn(project.cwd)}
-          onSelect={openSession}
-          projects={liveProjects}
-          scope={{ cwd: groupScope.cwd, label: groupScope.label, lastModified: 0, sessionCount: 0 }}
-          sessions={liveSessions.filter(
-            (session) => (session.cwd ?? session.project) === groupScope.cwd,
-          )}
         />
       )}
 
@@ -265,6 +324,8 @@ export function Workspace({
         onClose={() => setPickerOpen(false)}
         onPick={pickFolder}
         open={pickerOpen}
+        workstreamCwds={workstreamCwds}
+        workstreamId={pickerWorkstream}
       />
     </div>
   );

@@ -1,0 +1,271 @@
+.root {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--last-bg-page);
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 24px calc(32px + env(safe-area-inset-bottom, 0px));
+}
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  max-width: 960px;
+  margin-bottom: 20px;
+}
+
+.kpi {
+  display: flex;
+  flex-direction: column;
+  padding: 14px 16px;
+  border-radius: var(--last-radius-lg);
+  background: var(--last-surface-low);
+}
+
+.kpiValue {
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpiLabel {
+  font-size: 12px;
+  color: var(--last-fg-tertiary);
+}
+
+.kpiWarn .kpiValue {
+  color: var(--last-fg-warning-strong);
+}
+
+.kpiRun .kpiValue {
+  color: var(--last-fg-success-strong);
+}
+
+.empty {
+  max-width: 560px;
+  color: var(--last-fg-secondary);
+}
+
+.group {
+  max-width: 960px;
+  margin-bottom: 18px;
+}
+
+.groupHead {
+  display: flex;
+  align-items: center;
+  margin: 0 0 6px;
+  padding: 0 4px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+  color: var(--last-fg-secondary);
+}
+
+.groupLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px 4px 0;
+  border: 0;
+  background: none;
+  color: var(--last-fg-default);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+}
+
+.groupLink:hover .groupMeta {
+  color: var(--last-fg-accent);
+}
+
+.groupMeta {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--last-fg-tertiary);
+}
+
+.swatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 12px minmax(180px, 1fr) minmax(0, 1.6fr);
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: var(--last-radius-md);
+  background: var(--last-surface-low);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--last-duration-sm) var(--last-ease-standard);
+}
+
+.row:hover {
+  background: var(--last-surface-high);
+}
+
+.row:focus-visible {
+  outline: 2px solid var(--last-border-focus);
+  outline-offset: -2px;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.dotWait {
+  background: var(--last-fg-warning);
+}
+
+.dotRun {
+  background: var(--last-fg-success-strong);
+}
+
+.rowMain {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rowTitle {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sub {
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--last-fg-tertiary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowAgents {
+  min-width: 0;
+}
+
+.lanes {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.lane {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.pulse {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--last-fg-success-strong);
+  animation: blip 1.4s ease-in-out infinite;
+}
+
+.laneName {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  color: var(--last-fg-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.laneAction {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--last-font-mono);
+  color: var(--last-fg-tertiary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ask {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--last-fg-warning-strong);
+}
+
+.ask svg {
+  flex: none;
+  font-size: 17px;
+}
+
+@keyframes blip {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse {
+    animation: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .scroll {
+    padding: 12px 12px calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .kpis {
+    gap: 8px;
+  }
+
+  .kpi {
+    padding: 10px 12px;
+  }
+
+  .kpiValue {
+    font-size: 22px;
+  }
+
+  .row {
+    grid-template-columns: 12px minmax(0, 1fr);
+  }
+
+  .rowAgents {
+    grid-column: 2;
+  }
+}

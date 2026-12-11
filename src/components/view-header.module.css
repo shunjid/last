@@ -1,0 +1,94 @@
+.root {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: calc(64px + env(safe-area-inset-top, 0px));
+  padding: calc(10px + env(safe-area-inset-top, 0px)) calc(16px + env(safe-area-inset-right, 0px))
+    10px 20px;
+  border-bottom: 1px solid var(--last-border-secondary);
+}
+
+.root .drawerOnly {
+  display: none;
+}
+
+.tap {
+  position: relative;
+  flex: none;
+}
+
+.attention {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--last-fg-warning);
+  box-shadow: 0 0 0 2px var(--last-bg-page);
+}
+
+.swatch {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+}
+
+.titles {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.title {
+  margin: 0;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.subtitle {
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--last-fg-tertiary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 900px) {
+  .root {
+    gap: 8px;
+    min-height: calc(56px + env(safe-area-inset-top, 0px));
+    padding: calc(8px + env(safe-area-inset-top, 0px)) calc(8px + env(safe-area-inset-right, 0px))
+      8px calc(10px + env(safe-area-inset-left, 0px));
+  }
+
+  .root .drawerOnly {
+    display: inline-flex;
+  }
+
+  .title {
+    font-size: 15px;
+  }
+}
+
+@media (pointer: coarse) {
+  .tap {
+    width: var(--last-tap);
+    height: var(--last-tap);
+  }
+}

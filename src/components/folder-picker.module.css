@@ -220,3 +220,88 @@
     display: none;
   }
 }
+
+.workstreams {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.workstreamsLabel {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+  color: var(--last-fg-secondary);
+}
+
+.workstreamsHint {
+  font-size: 0.75rem;
+  color: var(--last-fg-tertiary);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.wsChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--last-border-default);
+  border-radius: var(--last-radius-sm);
+  background: none;
+  color: var(--last-fg-default);
+  font: inherit;
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.wsChip:hover {
+  background: var(--last-state-hover);
+}
+
+.wsChip:focus-visible {
+  outline: 2px solid var(--last-border-focus);
+  outline-offset: 2px;
+}
+
+.wsChip svg {
+  font-size: 16px;
+}
+
+.wsChipOn {
+  border-color: transparent;
+  background: var(--last-bg-secondary-container);
+  color: var(--last-fg-secondary-container);
+}
+
+.wsChipOn:hover {
+  background: var(--last-bg-secondary-container);
+}
+
+.wsSwatch {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+
+.usedHere {
+  font-weight: 400;
+  color: var(--last-fg-accent);
+}
+
+@media (pointer: coarse) {
+  .wsChip {
+    min-height: var(--last-tap);
+  }
+}

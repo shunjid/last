@@ -98,6 +98,7 @@ export type Entry = {
   serverRun: ServerRun | null;
   sessionId: string | null;
   stopped: boolean;
+  workstreamId: string | null;
   tail: ThreadItem[];
   tailProbe: string | null;
   tailProbeFrom: number;
@@ -200,7 +201,12 @@ function create(key: string, cwd: string, sessionId: string | null): Entry {
     truncated: false,
     version: 0,
     view: EMPTY_VIEW,
+    workstreamId: null,
   };
+}
+
+export function setDraftWorkstream(entry: Entry, workstreamId: string | null) {
+  entry.workstreamId = workstreamId;
 }
 
 export function acquire(key: string, cwd: string, sessionId: string | null): Entry {
@@ -542,7 +548,9 @@ export async function send(
       ...(images.length > 0 ? { images } : {}),
       ...(options.model && options.model !== DEFAULT_MODEL ? { model: options.model } : {}),
       ...(options.effort ? { effort: options.effort } : {}),
-      ...(resumeId ? { sessionId: resumeId } : { cwd: entry.cwd }),
+      ...(resumeId
+        ? { sessionId: resumeId }
+        : { cwd: entry.cwd, ...(entry.workstreamId ? { workstreamId: entry.workstreamId } : {}) }),
     };
     let ended = false;
     for await (const frame of streamChat(body, controller.signal)) {

@@ -1,0 +1,53 @@
+.menu :global(.MuiPaper-root) {
+  min-width: 240px;
+  max-width: min(360px, 92vw);
+}
+
+.head {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.045em;
+  line-height: 32px;
+  text-transform: uppercase;
+  color: var(--last-fg-secondary);
+  background: transparent;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+}
+
+.label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.swatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.loose {
+  border: 1.5px dashed var(--last-fg-tertiary);
+}
+
+.icon,
+.check {
+  flex: none;
+  font-size: 18px !important;
+  color: var(--last-fg-secondary);
+}
+
+@media (pointer: coarse) {
+  .item {
+    min-height: var(--last-tap);
+  }
+}

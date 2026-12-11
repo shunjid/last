@@ -1,0 +1,42 @@
+.title {
+  font-size: 1.25rem;
+  font-weight: 400;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 8px !important;
+}
+
+.colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.swatch {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--last-radius-full);
+  cursor: pointer;
+  outline-offset: 2px;
+}
+
+.swatch.on {
+  border-color: var(--last-fg-default);
+}
+
+.swatch:focus-visible {
+  outline: 2px solid var(--last-border-focus);
+}
+
+@media (pointer: coarse) {
+  .swatch {
+    width: 36px;
+    height: 36px;
+  }
+}
