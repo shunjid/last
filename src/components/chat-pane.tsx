@@ -101,6 +101,7 @@ export function ChatPane({
   const phone = useMediaQuery(PHONE_QUERY);
   const [cardsOn, setCardsOn] = useState(true);
   const [readingOn, setReadingOn] = useState(false);
+  const [deckTyping, setDeckTyping] = useState(false);
   const cardsView = phone && cardsOn;
   const [barsHidden, setBarsHidden] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
@@ -210,6 +211,11 @@ export function ChatPane({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [fresh, openFind]);
   const reading = readingOn && !fresh;
+  const typingInDeck = deckTyping && !fresh;
+
+  useEffect(() => {
+    if (typingInDeck) composerRef.current?.focus({ preventScroll: true });
+  }, [typingInDeck]);
 
   useEffect(() => {
     onReadingChange?.(reading);
@@ -334,6 +340,37 @@ export function ChatPane({
     if (window.matchMedia(COMPACT_QUERY).matches) setSideOpen(false);
   };
 
+  const composer = (
+    <Composer
+      busy={stoppable || terminalBusy}
+      disabled={loading}
+      effort={effort ?? AUTO_EFFORT}
+      effortLevels={effortLevels}
+      inputRef={composerRef}
+      mode={mode}
+      model={model}
+      models={modelList}
+      onEffortChange={pickEffort}
+      onModeChange={pickMode}
+      onModelChange={pickModel}
+      onQueue={(prompt, images) => enqueue(prompt, options, images)}
+      onSend={(prompt, images) => void send(prompt, options, images)}
+      onSendNow={canSendNow ? (id) => void sendNow(id) : undefined}
+      onSendPromptNow={
+        canSendNow ? (prompt, images) => void sendPromptNow(prompt, options, images) : undefined
+      }
+      onSideQuestion={askOnSide}
+      onUnqueue={unqueue}
+      owner={terminalBusy ? "terminal" : "local"}
+      placeholder={
+        target.sessionId ? "Reply to this session…" : "Ask Claude to work in this folder…"
+      }
+      queue={queue}
+      scope={scope}
+      sendingNow={sendingNow}
+    />
+  );
+
   return (
     <Agents.Provider value={agentsContext}>
       <div className={styles.pane}>
@@ -383,6 +420,9 @@ export function ChatPane({
               <RunsHere.Provider value={stoppable}>
                 <ThreadView
                   cards={cardsView && !findOpen && !reading}
+                  composer={composer}
+                  deckTyping={typingInDeck}
+                  onDeckTyping={setDeckTyping}
                   reading={reading}
                   findInputRef={findInputRef}
                   findOpen={findOpen}
@@ -401,36 +441,7 @@ export function ChatPane({
 
           <div className={styles.bottom} onFocus={showBars} ref={bottomRef}>
             {!fresh && <AgentsStrip active={agentsActive} agents={agents} onOpen={openAgent} />}
-            <Composer
-              busy={stoppable || terminalBusy}
-              disabled={loading}
-              effort={effort ?? AUTO_EFFORT}
-              effortLevels={effortLevels}
-              inputRef={composerRef}
-              mode={mode}
-              model={model}
-              models={modelList}
-              onEffortChange={pickEffort}
-              onModeChange={pickMode}
-              onModelChange={pickModel}
-              onQueue={(prompt, images) => enqueue(prompt, options, images)}
-              onSend={(prompt, images) => void send(prompt, options, images)}
-              onSendNow={canSendNow ? (id) => void sendNow(id) : undefined}
-              onSendPromptNow={
-                canSendNow
-                  ? (prompt, images) => void sendPromptNow(prompt, options, images)
-                  : undefined
-              }
-              onSideQuestion={askOnSide}
-              onUnqueue={unqueue}
-              owner={terminalBusy ? "terminal" : "local"}
-              placeholder={
-                target.sessionId ? "Reply to this session…" : "Ask Claude to work in this folder…"
-              }
-              queue={queue}
-              scope={scope}
-              sendingNow={sendingNow}
-            />
+            {!typingInDeck && composer}
           </div>
 
           {reading && (

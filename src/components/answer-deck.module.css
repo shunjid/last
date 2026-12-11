@@ -248,3 +248,46 @@
   color: var(--last-fg-default);
   pointer-events: auto;
 }
+
+.bar .keys {
+  position: absolute;
+  right: calc(env(safe-area-inset-right) + 16px + var(--last-tap) + 10px);
+  bottom: calc(env(safe-area-inset-bottom) + 14px);
+  width: var(--last-tap);
+  height: var(--last-tap);
+  background: var(--last-surface-high);
+  color: var(--last-fg-default);
+  pointer-events: auto;
+}
+
+.bar .keys[aria-pressed="true"] {
+  background: var(--last-bg-primary-container);
+  color: var(--last-fg-primary-container);
+}
+
+.typing .card {
+  padding-bottom: 24px;
+}
+
+.bar.docked {
+  position: relative;
+  flex: none;
+  height: calc(var(--last-tap) + 16px);
+  padding-bottom: 0;
+  background: none;
+}
+
+.docked .nav,
+.docked .count,
+.docked .keys,
+.docked .close {
+  bottom: 8px;
+}
+
+.docked .count {
+  bottom: 13px;
+}
+
+.docked .dots {
+  display: none;
+}
