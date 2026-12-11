@@ -835,3 +835,13 @@
     min-height: var(--last-tap);
   }
 }
+
+.archived {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

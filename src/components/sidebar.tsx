@@ -106,6 +106,7 @@ export function Sidebar({
   const [menuSession, setMenuSession] = useState<SessionSummary | null>(null);
   const [creating, setCreating] = useState(false);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const [archivedOpen, setArchivedOpen] = useState(false);
 
   const waitingCount = useMemo(
     () => sessions.filter((session) => session.waiting).length,
@@ -127,6 +128,7 @@ export function Sidebar({
   );
 
   const visibleGroups = groups.filter((group) => !group.workstream.archived);
+  const archivedGroups = groups.filter((group) => group.workstream.archived);
   const looseOpen = loose.filter(
     (session) => !pins.includes(session.sessionId) && !state.done.includes(session.sessionId),
   );
@@ -408,6 +410,32 @@ export function Sidebar({
               </div>
             );
           })}
+          {archivedGroups.length > 0 && (
+            <button
+              aria-expanded={archivedOpen}
+              className={styles.wsAll}
+              onClick={() => setArchivedOpen((value) => !value)}
+              type="button"
+            >
+              {archivedOpen ? "Hide archived" : `Archived (${archivedGroups.length})`}
+            </button>
+          )}
+          {archivedOpen &&
+            archivedGroups.map((group) => (
+              <button
+                className={`${styles.wsAll} ${styles.archived}`}
+                key={group.workstream.id}
+                onClick={() => onOpenWorkstream(group.workstream.id)}
+                type="button"
+              >
+                <span
+                  aria-hidden
+                  className={styles.metaSwatch}
+                  style={{ background: group.workstream.color }}
+                />
+                {group.workstream.name} · {group.sessions.length}
+              </button>
+            ))}
         </div>
 
         <div
