@@ -43,11 +43,13 @@ export function WorkstreamDialog({
     <Dialog fullWidth maxWidth="xs" onClose={onClose} open>
       <DialogTitle className={styles.title}>{title}</DialogTitle>
       <DialogContent className={styles.content}>
+        <label className={styles.label} htmlFor="workstream-name">
+          Name
+        </label>
         <TextField
           autoFocus
           fullWidth
           id="workstream-name"
-          label="Name"
           name="workstream-name"
           onChange={(event) => setName(event.target.value)}
           onKeyDown={(event) => {

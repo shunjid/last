@@ -446,12 +446,25 @@ export const theme = createTheme({
         root: {
           borderRadius: 999,
           backgroundColor: "var(--mui-palette-background-surfaceHighest)",
+          "&.MuiInputBase-adornedStart .MuiInputBase-input": {
+            paddingLeft: 4,
+          },
+          "&.MuiInputBase-adornedEnd .MuiInputBase-input": {
+            paddingRight: 4,
+          },
+          "&.MuiInputBase-multiline .MuiInputBase-input": {
+            padding: 0,
+          },
         },
         notchedOutline: {
           borderColor: "transparent",
         },
         input: {
-          padding: "10px 4px",
+          padding: "10px 18px",
+        },
+        multiline: {
+          borderRadius: 20,
+          padding: "12px 18px",
         },
       },
     },
