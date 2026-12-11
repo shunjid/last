@@ -45,6 +45,7 @@ export function ChatPane({
   home,
   mode,
   models,
+  onDraftWorkstream,
   onModeChange,
   onOpenPalette,
   onReadingChange,
@@ -58,6 +59,7 @@ export function ChatPane({
   home: string;
   mode: PermissionMode;
   models: ModelChoice[];
+  onDraftWorkstream: (workstreamId: string | null) => void;
   onModeChange: (mode: PermissionMode) => void;
   onOpenPalette: () => void;
   onReadingChange?: (reading: boolean) => void;
@@ -385,8 +387,10 @@ export function ChatPane({
               busy={busy}
               contextStats={view.contextStats}
               cwd={cwd}
+              draftWorkstreamId={target.workstreamId}
               home={home}
               cardsView={cardsView}
+              onDraftWorkstream={onDraftWorkstream}
               onOpenFind={fresh ? undefined : openFind}
               onToggleReading={fresh ? undefined : () => setReadingOn(true)}
               onToggleCards={

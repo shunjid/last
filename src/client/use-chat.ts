@@ -20,6 +20,7 @@ import {
   send as sendOn,
   sendNow as sendNowOn,
   sendPromptNow as sendPromptNowOn,
+  setDraftWorkstream,
   setOnCreated,
   stop as stopOn,
   subscribe as subscribeTo,
@@ -36,7 +37,12 @@ const RECONNECT_MAX_MS = 15_000;
 const RELOAD_MS = 1_000;
 const RELOAD_MAX_MS = 10_000;
 
-export type ChatTarget = { cwd: string; draftId: string; sessionId: string | null };
+export type ChatTarget = {
+  cwd: string;
+  draftId: string;
+  sessionId: string | null;
+  workstreamId: string | null;
+};
 
 export function useChat(target: ChatTarget, onSessionCreated: (sessionId: string) => void) {
   const entryKey = target.sessionId ?? target.draftId;
@@ -61,6 +67,10 @@ export function useChat(target: ChatTarget, onSessionCreated: (sessionId: string
   useEffect(() => {
     setOnCreated(entry, onSessionCreated);
   }, [entry, onSessionCreated]);
+
+  useEffect(() => {
+    setDraftWorkstream(entry, target.workstreamId);
+  }, [entry, target.workstreamId]);
 
   useEffect(() => {
     if (!liveSessionId || busy) return;

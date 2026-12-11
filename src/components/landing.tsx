@@ -17,6 +17,8 @@ const POINTS = [
   "Your reply is saved to the session file, so claude --resume picks it up next time.",
 ];
 
+const NO_CWDS: Record<string, string[]> = {};
+
 export function Landing({
   folders,
   home,
@@ -31,9 +33,10 @@ export function Landing({
   const router = useRouter();
   const [pickerOpen, setPickerOpen] = useState(false);
 
-  function startChat(cwd: string) {
+  function startChat(cwd: string, workstreamId: string | null) {
     setPickerOpen(false);
-    router.push(`/sessions?cwd=${encodeURIComponent(cwd)}&new=1`);
+    const workstream = workstreamId ? `&workstream=${encodeURIComponent(workstreamId)}` : "";
+    router.push(`/sessions?cwd=${encodeURIComponent(cwd)}&new=1${workstream}`);
   }
 
   return (
@@ -97,6 +100,8 @@ export function Landing({
         onClose={() => setPickerOpen(false)}
         onPick={startChat}
         open={pickerOpen}
+        workstreamCwds={NO_CWDS}
+        workstreamId={null}
       />
     </main>
   );

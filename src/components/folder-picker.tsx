@@ -11,13 +11,17 @@ import TextField from "@mui/material/TextField";
 import { useMemo, useState } from "react";
 
 import { useBackClose } from "@/client/back";
+import { useSharedState } from "@/client/shared-state";
+import { createWorkstream } from "@/client/workstreams";
 import { useKeyboardInset } from "@/client/use-keyboard-inset";
 import { COARSE_QUERY, SHEET_QUERY, useMediaQuery } from "@/client/use-media-query";
 import { basename, homeRelative, relativeStamp } from "@/lib/format";
+import { nextColor } from "@/lib/shared-state";
 import type { FolderChoice } from "@/lib/types";
 
 import styles from "./folder-picker.module.css";
-import { IconFolder, IconSearch, IconXmark } from "./icons";
+import { IconFolder, IconPlus, IconSearch, IconXmark } from "./icons";
+import { WorkstreamDialog } from "./workstream-dialog";
 
 function under(path: string, root: string): boolean {
   return path === root || path.startsWith(root.endsWith("/") ? root : `${root}/`);
@@ -38,14 +42,31 @@ export function FolderPicker({
   onClose,
   onPick,
   open,
+  workstreamCwds,
+  workstreamId,
 }: {
   folders: FolderChoice[];
   home: string;
   onClose: () => void;
-  onPick: (cwd: string) => void;
+  onPick: (cwd: string, workstreamId: string | null) => void;
   open: boolean;
+  workstreamCwds: Record<string, string[]>;
+  workstreamId: string | null;
 }) {
   const [query, setQuery] = useState("");
+  const shared = useSharedState();
+  const [chosen, setChosen] = useState<string | null>(workstreamId);
+  const [openedFor, setOpenedFor] = useState<string | null | undefined>(undefined);
+  const [creating, setCreating] = useState(false);
+  const marker = open ? (workstreamId ?? "") : undefined;
+  if (marker !== openedFor) {
+    setOpenedFor(marker);
+    if (open) setChosen(workstreamId);
+  }
+  const workstreams = shared.workstreams.filter(
+    (workstream) => !workstream.archived || workstream.id === chosen,
+  );
+  const chosenWorkstream = shared.workstreams.find((workstream) => workstream.id === chosen);
   const sheet = useMediaQuery(SHEET_QUERY);
   const coarse = useMediaQuery(COARSE_QUERY);
   const keyboardInset = useKeyboardInset();
@@ -53,18 +74,28 @@ export function FolderPicker({
 
   const matches = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    if (!needle) return folders;
-    return folders.filter(
-      (folder) =>
-        folder.label.toLowerCase().includes(needle) || folder.cwd.toLowerCase().includes(needle),
-    );
-  }, [folders, query]);
+    const found = needle
+      ? folders.filter(
+          (folder) =>
+            folder.label.toLowerCase().includes(needle) ||
+            folder.cwd.toLowerCase().includes(needle),
+        )
+      : folders;
+    const used = chosen ? (workstreamCwds[chosen] ?? []) : [];
+    if (used.length === 0) return found;
+    return [
+      ...found.filter((folder) => used.includes(folder.cwd)),
+      ...found.filter((folder) => !used.includes(folder.cwd)),
+    ];
+  }, [chosen, folders, query, workstreamCwds]);
+
+  const usedHere = chosen ? (workstreamCwds[chosen] ?? []) : [];
 
   const typed = useMemo(() => typedPath(query, home, folders), [folders, home, query]);
 
   function pick(cwd: string) {
     setQuery("");
-    onPick(cwd);
+    onPick(cwd, chosen);
   }
 
   function close() {
@@ -99,6 +130,46 @@ export function FolderPicker({
       </DialogTitle>
 
       <DialogContent className={styles.content} dividers>
+        <div className={styles.workstreams}>
+          <span className={styles.workstreamsLabel}>Workstream</span>
+          <div aria-label="Workstream" className={styles.chips} role="radiogroup">
+            <button
+              aria-checked={chosen === null}
+              className={`${styles.wsChip} ${chosen === null ? styles.wsChipOn : ""}`}
+              onClick={() => setChosen(null)}
+              role="radio"
+              type="button"
+            >
+              Loose
+            </button>
+            {workstreams.map((workstream) => (
+              <button
+                aria-checked={chosen === workstream.id}
+                className={`${styles.wsChip} ${chosen === workstream.id ? styles.wsChipOn : ""}`}
+                key={workstream.id}
+                onClick={() => setChosen(workstream.id)}
+                role="radio"
+                type="button"
+              >
+                <span
+                  aria-hidden
+                  className={styles.wsSwatch}
+                  style={{ background: workstream.color }}
+                />
+                {workstream.name}
+              </button>
+            ))}
+            <button className={styles.wsChip} onClick={() => setCreating(true)} type="button">
+              <IconPlus />
+              New workstream
+            </button>
+          </div>
+          <span className={styles.workstreamsHint}>
+            {chosenWorkstream
+              ? `The chat joins ${chosenWorkstream.name} and gets its shared notes.`
+              : "Loose chats can be filed later from their ⋯ menu or the header chip."}
+          </span>
+        </div>
         <TextField
           autoFocus={!coarse}
           className={styles.search}
@@ -174,7 +245,12 @@ export function FolderPicker({
                     <IconFolder />
                   </span>
                   <span className={styles.text}>
-                    <span className={styles.name}>{folder.label}</span>
+                    <span className={styles.name}>
+                      {folder.label}
+                      {usedHere.includes(folder.cwd) && (
+                        <span className={styles.usedHere}> · used in this workstream</span>
+                      )}
+                    </span>
                     <span className={styles.path}>{homeRelative(folder.cwd, home)}</span>
                   </span>
                   <span className={styles.meta}>
@@ -189,6 +265,19 @@ export function FolderPicker({
           )}
         </div>
       </DialogContent>
+
+      {creating && (
+        <WorkstreamDialog
+          action="Create"
+          initialColor={nextColor(shared)}
+          onClose={() => setCreating(false)}
+          onSubmit={(name, color) => {
+            setCreating(false);
+            setChosen(createWorkstream(name, color));
+          }}
+          title="New workstream"
+        />
+      )}
 
       {!sheet && (
         <DialogActions className={styles.actions}>

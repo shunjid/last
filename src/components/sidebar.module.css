@@ -538,3 +538,300 @@
     overflow: visible;
   }
 }
+
+.mission {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 10px 0 14px;
+  border: 0;
+  border-radius: var(--last-radius-full);
+  background: none;
+  color: var(--last-fg-default);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--last-duration-sm) var(--last-ease-standard);
+}
+
+.mission:hover {
+  background: var(--last-state-hover);
+}
+
+.mission:focus-visible {
+  outline: 2px solid var(--last-border-focus);
+  outline-offset: -2px;
+}
+
+.mission svg {
+  font-size: 20px;
+  color: var(--last-fg-secondary);
+}
+
+.missionOn {
+  background: var(--last-bg-secondary-container);
+  color: var(--last-fg-secondary-container);
+}
+
+.missionOn:hover {
+  background: var(--last-bg-secondary-container);
+}
+
+.missionLabel {
+  flex: 1;
+}
+
+.badge {
+  flex: none;
+  min-width: 20px;
+  padding: 1px 7px;
+  border-radius: var(--last-radius-full);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.badgeWarn {
+  background: var(--last-bg-warning-container);
+  color: var(--last-fg-warning-container);
+}
+
+.badgeRun {
+  background: var(--last-bg-primary-container);
+  color: var(--last-fg-primary-container);
+}
+
+.hint {
+  margin: 0 0 6px;
+  padding: 0 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--last-fg-tertiary);
+}
+
+.ws {
+  border-radius: var(--last-radius-md);
+}
+
+.dropTarget {
+  outline: 2px dashed var(--last-border-accent);
+  outline-offset: -2px;
+  background: var(--last-state-hover);
+}
+
+.wsHead {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 4px;
+  border-radius: var(--last-radius-full);
+}
+
+.wsHead:hover {
+  background: var(--last-state-hover);
+}
+
+.wsHeadOn {
+  background: var(--last-state-hover);
+}
+
+.wsToggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 6px 4px 8px;
+  border: 0;
+  background: none;
+  color: var(--last-fg-default);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wsToggle:focus-visible {
+  outline: 2px solid var(--last-border-focus);
+  outline-offset: -2px;
+  border-radius: var(--last-radius-full);
+}
+
+.wsSwatch,
+.metaSwatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.metaSwatch {
+  width: 7px;
+  height: 7px;
+  margin-right: 2px;
+}
+
+.wsName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wsRoll {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.wsCount {
+  min-width: 16px;
+  font-size: 11.5px;
+  font-weight: 400;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--last-fg-tertiary);
+}
+
+.projectsHead .wsCount {
+  margin-left: auto;
+  padding-right: 8px;
+}
+
+.wsHead .groupBrowse {
+  opacity: 0;
+}
+
+.wsHead:hover .groupBrowse,
+.wsHead .groupBrowse:focus-visible {
+  opacity: 1;
+}
+
+.wsBody {
+  margin: 0 0 6px 17px;
+  padding-left: 6px;
+  border-left: 1px solid var(--last-border-secondary);
+}
+
+.wsAll {
+  display: block;
+  padding: 4px 16px 8px;
+  border: 0;
+  background: none;
+  color: var(--last-fg-tertiary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.wsAll:hover {
+  color: var(--last-fg-accent);
+}
+
+.wsAll:focus-visible {
+  outline: 2px solid var(--last-border-focus);
+  outline-offset: -2px;
+  border-radius: var(--last-radius-sm);
+}
+
+.row {
+  position: relative;
+}
+
+.row .item {
+  padding-right: 36px;
+}
+
+.more {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--last-radius-full);
+  background: none;
+  color: var(--last-fg-tertiary);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--last-duration-sm) var(--last-ease-standard);
+}
+
+.more svg {
+  font-size: 18px;
+}
+
+.row:hover .more,
+.more:focus-visible {
+  opacity: 1;
+}
+
+.more:hover {
+  background: var(--last-state-hover);
+  color: var(--last-fg-default);
+}
+
+.more:focus-visible {
+  outline: 2px solid var(--last-border-focus);
+  outline-offset: -2px;
+}
+
+.footLink {
+  margin-left: auto;
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  color: var(--last-fg-tertiary);
+  font: inherit;
+  text-decoration: underline dotted;
+  cursor: pointer;
+}
+
+.footLink:hover {
+  color: var(--last-fg-default);
+}
+
+@media (hover: none) {
+  .more,
+  .wsHead .groupBrowse {
+    opacity: 1;
+  }
+}
+
+@media (pointer: coarse) {
+  .mission {
+    min-height: var(--last-tap);
+  }
+
+  .wsToggle {
+    min-height: var(--last-tap);
+  }
+
+  .more {
+    top: 4px;
+    width: 36px;
+    height: 36px;
+  }
+
+  .row .item {
+    padding-right: 44px;
+  }
+
+  .wsAll,
+  .footLink {
+    min-height: var(--last-tap);
+  }
+}

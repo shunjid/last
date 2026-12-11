@@ -12,6 +12,8 @@ import { useEffect, useRef, useState } from "react";
 
 import { useBackClose } from "@/client/back";
 import { usePins } from "@/client/pins";
+import { useSharedState } from "@/client/shared-state";
+import { assignSession } from "@/client/workstreams";
 import { PHONE_QUERY, useMediaQuery } from "@/client/use-media-query";
 import { basename, homeRelative, tokens, truncateMiddle } from "@/lib/format";
 import type { ResultStats } from "@/lib/types";
@@ -23,6 +25,7 @@ import {
   IconCodeBranch,
   IconCopy,
   IconFolder,
+  IconLayerGroup,
   IconMessages,
   IconMore,
   IconPin,
@@ -33,6 +36,7 @@ import {
   IconSidebar,
 } from "./icons";
 import { THEME_OPTIONS, ThemeToggle } from "./theme-toggle";
+import { WorkstreamMenu } from "./workstream-menu";
 
 const WARN_AT = 80;
 const DANGER_AT = 95;
@@ -65,7 +69,9 @@ export function ChatHeader({
   cardsView = false,
   contextStats,
   cwd,
+  draftWorkstreamId,
   home,
+  onDraftWorkstream,
   onOpenFind,
   onOpenPalette,
   onOpenSideQuestions,
@@ -82,7 +88,9 @@ export function ChatHeader({
   cardsView?: boolean;
   contextStats: ResultStats | null;
   cwd: string | null;
+  draftWorkstreamId: string | null;
   home: string;
+  onDraftWorkstream: (workstreamId: string | null) => void;
   onOpenFind?: () => void;
   onOpenPalette: () => void;
   onOpenSideQuestions?: () => void;
@@ -96,6 +104,10 @@ export function ChatHeader({
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { pins, toggle: togglePin } = usePins();
+  const shared = useSharedState();
+  const [workstreamAnchor, setWorkstreamAnchor] = useState<HTMLElement | null>(null);
+  const workstreamId = sessionId ? (shared.assignments[sessionId] ?? null) : draftWorkstreamId;
+  const workstream = shared.workstreams.find((item) => item.id === workstreamId) ?? null;
   const pinned = sessionId !== null && pins.includes(sessionId);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const menuOpen = menuAnchor !== null;
@@ -171,6 +183,30 @@ export function ChatHeader({
               {cwd ? basename(cwd) : "unknown"}
             </span>
           </span>
+          <Tooltip title={workstream ? "Change the workstream" : "Add this chat to a workstream"}>
+            <button
+              aria-haspopup="menu"
+              aria-label={
+                workstream ? `Workstream ${workstream.name}. Change it` : "Add to a workstream"
+              }
+              className={`${styles.chip} ${styles.workstreamChip}`}
+              onClick={(event) => setWorkstreamAnchor(event.currentTarget)}
+              type="button"
+            >
+              {workstream ? (
+                <span
+                  aria-hidden
+                  className={styles.workstreamSwatch}
+                  style={{ background: workstream.color }}
+                />
+              ) : (
+                <IconLayerGroup />
+              )}
+              <span className={styles.chipLabel}>
+                {workstream ? truncateMiddle(workstream.name, 28) : "Workstream"}
+              </span>
+            </button>
+          </Tooltip>
           {branch && (
             <span className={`${styles.chip} ${styles.branchChip}`}>
               <IconCodeBranch />
@@ -264,6 +300,17 @@ export function ChatHeader({
           </IconButton>
         </Tooltip>
       </div>
+
+      <WorkstreamMenu
+        anchor={workstreamAnchor}
+        current={workstreamId}
+        newName={title}
+        onClose={() => setWorkstreamAnchor(null)}
+        onPick={(id) => {
+          if (sessionId) assignSession(sessionId, id);
+          else onDraftWorkstream(id);
+        }}
+      />
 
       <Menu
         anchorEl={menuAnchor}

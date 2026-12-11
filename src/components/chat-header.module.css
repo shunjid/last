@@ -458,3 +458,46 @@
   background: var(--last-fg-warning);
   box-shadow: 0 0 0 2px var(--last-bg-page);
 }
+
+.workstreamChip {
+  flex: 0 1 auto;
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid var(--last-border-secondary);
+  border-radius: var(--last-radius-sm);
+  background: none;
+  color: var(--last-fg-secondary);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+  transition:
+    background var(--last-duration-sm) var(--last-ease-standard),
+    border-color var(--last-duration-sm) var(--last-ease-standard);
+}
+
+.workstreamChip:hover {
+  border-color: var(--last-border-default);
+  background: var(--last-state-hover);
+}
+
+.workstreamChip:focus-visible {
+  outline: 2px solid var(--last-border-focus);
+  outline-offset: 2px;
+}
+
+.workstreamChip svg {
+  font-size: 14px;
+}
+
+.workstreamSwatch {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+@media (pointer: coarse) {
+  .workstreamChip {
+    height: 32px;
+  }
+}

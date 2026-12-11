@@ -4,12 +4,19 @@ import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import Link from "next/link";
-import { useCallback, useMemo, useState } from "react";
+import { useMemo, useState, type DragEvent } from "react";
 
-import { useLocalRuns } from "@/client/activity";
 import { usePins } from "@/client/pins";
 import type { Notify } from "@/client/use-notify";
-import { homeRelative, relativeStamp, truncateMiddle } from "@/lib/format";
+import {
+  assignSession,
+  createWorkstream,
+  setSessionDone,
+  useIsRunning,
+  useWorkstreamGroups,
+} from "@/client/workstreams";
+import { relativeStamp, truncateMiddle } from "@/lib/format";
+import { nextColor } from "@/lib/shared-state";
 import type { SessionSummary } from "@/lib/types";
 
 import {
@@ -17,6 +24,8 @@ import {
   IconBellOff,
   IconChevronRight,
   IconCodeBranch,
+  IconLayerGroup,
+  IconMoreHoriz,
   IconOpenInFull,
   IconPlus,
   IconSearch,
@@ -25,6 +34,8 @@ import {
   IconTriangleExclamation,
 } from "./icons";
 import styles from "./sidebar.module.css";
+import { WorkstreamDialog } from "./workstream-dialog";
+import { WorkstreamMenu } from "./workstream-menu";
 
 const NEW_CHAT_SX = {
   bgcolor: "secondary.container",
@@ -41,144 +52,191 @@ const NEW_CHAT_SX = {
   },
 };
 
-type Group = { cwd: string; label: string; sessions: SessionSummary[] };
+const DRAG_TYPE = "application/x-last-session";
+const WORKSTREAM_PREVIEW = 5;
+const LOOSE_STEP = 5;
 
-function groupSessions(sessions: SessionSummary[]): Group[] {
-  const groups = new Map<string, Group>();
-  for (const session of sessions) {
-    const cwd = session.cwd ?? session.project;
-    let group = groups.get(cwd);
-    if (!group) {
-      group = { cwd, label: session.project, sessions: [] };
-      groups.set(cwd, group);
-    }
-    group.sessions.push(session);
-  }
-  return [...groups.values()];
-}
+export type SidebarView =
+  { kind: "chat" } | { kind: "mission" } | { kind: "workstream"; id: string };
 
 export function Sidebar({
   activeSessionId,
-  home,
+  activeView,
   loadError,
   notify,
-  onBrowseGroup,
+  onBrowseProjects,
   onJump,
   onNewChat,
+  onOpenMission,
+  onOpenWorkstream,
   onSelect,
   onToggle,
   sessions,
 }: {
   activeSessionId: string | null;
-  home: string;
+  activeView: SidebarView;
   loadError: string | null;
   notify: Notify;
-  onBrowseGroup: (group: { cwd: string; label: string }) => void;
+  onBrowseProjects: () => void;
   onJump: () => void;
-  onNewChat: () => void;
+  onNewChat: (workstreamId: string | null) => void;
+  onOpenMission: () => void;
+  onOpenWorkstream: (workstreamId: string) => void;
   onSelect: (session: SessionSummary) => void;
   onToggle: () => void;
   sessions: SessionSummary[];
 }) {
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  const localRuns = useLocalRuns();
-  const { pins } = usePins();
-
-  const isRunning = useCallback(
-    (session: SessionSummary) => session.running || localRuns.has(session.sessionId),
-    [localRuns],
+  const { pins, toggle: togglePin } = usePins();
+  const isRunning = useIsRunning();
+  const { groups, loose, state } = useWorkstreamGroups(sessions);
+  const [expanded, setExpanded] = useState<Set<string>>(
+    () =>
+      new Set(
+        groups
+          .filter(
+            (group) =>
+              group.waiting + group.running > 0 ||
+              group.sessions.some((session) => session.sessionId === activeSessionId),
+          )
+          .map((group) => group.workstream.id),
+      ),
   );
+  const [looseShown, setLooseShown] = useState(LOOSE_STEP);
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+  const [menuSession, setMenuSession] = useState<SessionSummary | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
 
   const waitingCount = useMemo(
     () => sessions.filter((session) => session.waiting).length,
     [sessions],
   );
-
   const runningCount = useMemo(
     () => sessions.filter((session) => isRunning(session) && !session.waiting).length,
     [isRunning, sessions],
   );
-
-  const groups = useMemo(() => groupSessions(sessions), [sessions]);
-
-  const toggleGroup = useCallback((cwd: string) => {
-    setExpanded((current) => {
-      const next = new Set(current);
-      if (next.has(cwd)) {
-        next.delete(cwd);
-      } else {
-        next.add(cwd);
-      }
-      return next;
-    });
-  }, []);
 
   const pinned = useMemo(() => {
     const byId = new Map(sessions.map((session) => [session.sessionId, session]));
     return pins.flatMap((id) => byId.get(id) ?? []);
   }, [pins, sessions]);
 
-  const recent = useMemo(
-    () =>
-      sessions
-        .filter((session) => !pins.includes(session.sessionId))
-        .sort((a, b) => b.lastModified - a.lastModified)
-        .slice(0, 5),
-    [pins, sessions],
+  const workstreamOf = useMemo(
+    () => new Map(state.workstreams.map((workstream) => [workstream.id, workstream])),
+    [state.workstreams],
   );
 
-  const pinnedVisible = pinned.length > 0;
-  const recentVisible = recent.length > 0;
-
-  const anyExpanded = groups.some((group) => expanded.has(group.cwd));
-
-  const collapseAll = useCallback(() => {
-    setExpanded(new Set());
-  }, []);
-
-  const renderItem = (session: SessionSummary, showRepo = false) => (
-    <button
-      className={`${styles.item} ${session.sessionId === activeSessionId ? styles.active : ""}`}
-      key={session.sessionId}
-      onClick={() => onSelect(session)}
-      type="button"
-    >
-      <span className={styles.itemTitle}>
-        {session.waiting ? (
-          <>
-            <span aria-hidden className={styles.ask}>
-              <IconTriangleExclamation />
-            </span>
-            <span className={styles.quiet}>Needs your answer. </span>
-          </>
-        ) : (
-          isRunning(session) && (
-            <>
-              <span aria-hidden className={styles.dot} />
-              <span className={styles.quiet}>Running. </span>
-            </>
-          )
-        )}
-        {session.title}
-      </span>
-      <span className={styles.itemMeta}>
-        {session.waiting ? (
-          <span className={styles.askNow}>needs your answer</span>
-        ) : (
-          <span className={isRunning(session) ? styles.runNow : undefined}>
-            {isRunning(session) ? "working now" : relativeStamp(session.lastModified)}
-          </span>
-        )}
-        {session.gitBranch && (
-          <span className={styles.branch}>
-            <IconCodeBranch />
-            {showRepo && session.cwd && `${truncateMiddle(session.project, 18)} · `}
-            {truncateMiddle(session.gitBranch, 22)}
-          </span>
-        )}
-      </span>
-    </button>
+  const visibleGroups = groups.filter((group) => !group.workstream.archived);
+  const looseOpen = loose.filter(
+    (session) => !pins.includes(session.sessionId) && !state.done.includes(session.sessionId),
   );
+
+  function toggleGroup(id: string) {
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function dropProps(target: string | null) {
+    const key = target ?? "loose";
+    return {
+      onDragLeave: () => setDropTarget((current) => (current === key ? null : current)),
+      onDragOver: (event: DragEvent) => {
+        if (!event.dataTransfer.types.includes(DRAG_TYPE)) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        setDropTarget(key);
+      },
+      onDrop: (event: DragEvent) => {
+        const id = event.dataTransfer.getData(DRAG_TYPE);
+        setDropTarget(null);
+        if (!id) return;
+        event.preventDefault();
+        assignSession(id, target);
+        if (target) setExpanded((current) => new Set(current).add(target));
+      },
+    };
+  }
+
+  const renderItem = (session: SessionSummary, showWorkstream = false) => {
+    const running = isRunning(session);
+    const workstream = showWorkstream
+      ? workstreamOf.get(state.assignments[session.sessionId] ?? "")
+      : undefined;
+    return (
+      <div className={styles.row} key={session.sessionId}>
+        <button
+          className={`${styles.item} ${session.sessionId === activeSessionId ? styles.active : ""}`}
+          draggable
+          onClick={() => onSelect(session)}
+          onDragStart={(event) => {
+            event.dataTransfer.setData(DRAG_TYPE, session.sessionId);
+            event.dataTransfer.effectAllowed = "move";
+          }}
+          type="button"
+        >
+          <span className={styles.itemTitle}>
+            {session.waiting ? (
+              <>
+                <span aria-hidden className={styles.ask}>
+                  <IconTriangleExclamation />
+                </span>
+                <span className={styles.quiet}>Needs your answer. </span>
+              </>
+            ) : (
+              running && (
+                <>
+                  <span aria-hidden className={styles.dot} />
+                  <span className={styles.quiet}>Running. </span>
+                </>
+              )
+            )}
+            {session.title}
+          </span>
+          <span className={styles.itemMeta}>
+            {session.waiting ? (
+              <span className={styles.askNow}>needs your answer</span>
+            ) : (
+              <span className={running ? styles.runNow : undefined}>
+                {running ? "working now" : relativeStamp(session.lastModified)}
+              </span>
+            )}
+            {workstream ? (
+              <span className={styles.branch}>
+                <span
+                  aria-hidden
+                  className={styles.metaSwatch}
+                  style={{ background: workstream.color }}
+                />
+                {truncateMiddle(workstream.name, 26)}
+              </span>
+            ) : (
+              session.gitBranch && (
+                <span className={styles.branch}>
+                  <IconCodeBranch />
+                  {truncateMiddle(session.gitBranch, 22)}
+                </span>
+              )
+            )}
+          </span>
+        </button>
+        <button
+          aria-label={`Actions for ${session.title}`}
+          className={styles.more}
+          onClick={(event) => {
+            setMenuSession(session);
+            setMenuAnchor(event.currentTarget);
+          }}
+          type="button"
+        >
+          <IconMoreHoriz />
+        </button>
+      </div>
+    );
+  };
 
   return (
     <aside className={styles.root}>
@@ -200,7 +258,12 @@ export function Sidebar({
           </Tooltip>
         </div>
 
-        <Button onClick={onNewChat} startIcon={<IconPlus />} sx={NEW_CHAT_SX} variant="contained">
+        <Button
+          onClick={() => onNewChat(null)}
+          startIcon={<IconPlus />}
+          sx={NEW_CHAT_SX}
+          variant="contained"
+        >
           New chat
         </Button>
 
@@ -209,87 +272,178 @@ export function Sidebar({
           <span className={styles.jumpLabel}>Jump to a session</span>
           <kbd className={styles.key}>⌘K</kbd>
         </button>
+
+        <button
+          aria-current={activeView.kind === "mission" ? "page" : undefined}
+          className={`${styles.mission} ${activeView.kind === "mission" ? styles.missionOn : ""}`}
+          onClick={onOpenMission}
+          type="button"
+        >
+          <IconLayerGroup />
+          <span className={styles.missionLabel}>Mission control</span>
+          {waitingCount > 0 && (
+            <span className={`${styles.badge} ${styles.badgeWarn}`}>
+              {waitingCount}
+              <span className={styles.quiet}> waiting</span>
+            </span>
+          )}
+          {runningCount > 0 && (
+            <span className={`${styles.badge} ${styles.badgeRun}`}>
+              {runningCount}
+              <span className={styles.quiet}> running</span>
+            </span>
+          )}
+        </button>
       </div>
 
       {loadError && <p className={styles.alert}>{loadError}</p>}
 
       <div className={styles.list}>
-        {pinnedVisible && (
+        {pinned.length > 0 && (
           <div className={styles.section}>
             <div className={styles.projectsHead}>
               <span className={styles.projectsLabel}>Pinned</span>
             </div>
-            {pinned.map((session) => renderItem(session))}
+            {pinned.map((session) => renderItem(session, true))}
           </div>
         )}
 
-        {recentVisible && (
-          <div className={styles.section}>
-            <div className={styles.projectsHead}>
-              <span className={styles.projectsLabel}>Recent</span>
-            </div>
-            {recent.map((session) => renderItem(session, true))}
-          </div>
-        )}
-
-        {groups.length > 0 && (
+        <div className={styles.section}>
           <div className={styles.projectsHead}>
-            <span className={styles.projectsLabel}>Projects</span>
-            {anyExpanded && (
-              <button className={styles.collapseAll} onClick={collapseAll} type="button">
-                Collapse all
-              </button>
-            )}
+            <span className={styles.projectsLabel}>Workstreams</span>
+            <button className={styles.collapseAll} onClick={() => setCreating(true)} type="button">
+              + New
+            </button>
           </div>
-        )}
-
-        {groups.length === 0 ? (
-          <p className={styles.empty}>
-            No Claude Code sessions found yet. Run claude in a terminal, then reload.
-          </p>
-        ) : (
-          groups.map((group) => {
-            const open = expanded.has(group.cwd);
+          {visibleGroups.length === 0 && (
+            <p className={styles.hint}>
+              Group the chats that belong to one piece of work. Drag a chat here or use its ⋯ menu.
+            </p>
+          )}
+          {visibleGroups.map((group) => {
+            const { workstream } = group;
+            const open = expanded.has(workstream.id);
+            const onBoard = activeView.kind === "workstream" && activeView.id === workstream.id;
+            const openSessions = group.sessions.filter(
+              (session) => !state.done.includes(session.sessionId),
+            );
+            const preview = openSessions.slice(0, WORKSTREAM_PREVIEW);
             return (
-              <div className={styles.group} key={group.cwd}>
-                <div className={`${styles.groupHead} ${open ? styles.open : ""}`}>
+              <div
+                className={`${styles.ws} ${dropTarget === workstream.id ? styles.dropTarget : ""}`}
+                key={workstream.id}
+                {...dropProps(workstream.id)}
+              >
+                <div className={`${styles.wsHead} ${onBoard ? styles.wsHeadOn : ""}`}>
                   <button
                     aria-expanded={open}
-                    className={styles.groupToggle}
-                    onClick={() => toggleGroup(group.cwd)}
+                    className={`${styles.wsToggle} ${open ? styles.open : ""}`}
+                    onClick={() => toggleGroup(workstream.id)}
                     type="button"
                   >
                     <span aria-hidden className={styles.groupChevron}>
                       <IconChevronRight />
                     </span>
-                    <span className={styles.groupName} title={homeRelative(group.cwd, home)}>
-                      {group.label}
+                    <span
+                      aria-hidden
+                      className={styles.wsSwatch}
+                      style={{ background: workstream.color }}
+                    />
+                    <span className={styles.wsName} title={workstream.name}>
+                      {workstream.name}
                     </span>
-                    <span className={styles.groupCount}>
-                      {group.sessions.some((session) => session.waiting) && (
-                        <span className={styles.groupAsk}>
-                          <IconTriangleExclamation />
-                          <span className={styles.quiet}>A session here needs your answer. </span>
+                    <span className={styles.wsRoll}>
+                      {group.waiting > 0 && (
+                        <span className={`${styles.badge} ${styles.badgeWarn}`}>
+                          {group.waiting}
+                          <span className={styles.quiet}> waiting</span>
                         </span>
                       )}
-                      {group.sessions.length}
+                      {group.running > 0 && (
+                        <span className={`${styles.badge} ${styles.badgeRun}`}>
+                          {group.running}
+                          <span className={styles.quiet}> running</span>
+                        </span>
+                      )}
+                      <span className={styles.wsCount}>{group.sessions.length}</span>
                     </span>
                   </button>
-                  <button
-                    aria-label={`Browse ${group.label} sessions`}
-                    className={styles.groupBrowse}
-                    onClick={() => onBrowseGroup({ cwd: group.cwd, label: group.label })}
-                    type="button"
-                  >
-                    <IconOpenInFull />
-                  </button>
+                  <Tooltip title="New chat in this workstream">
+                    <button
+                      aria-label={`New chat in ${workstream.name}`}
+                      className={styles.groupBrowse}
+                      onClick={() => onNewChat(workstream.id)}
+                      type="button"
+                    >
+                      <IconPlus />
+                    </button>
+                  </Tooltip>
+                  <Tooltip title="Open the workstream board">
+                    <button
+                      aria-label={`Open the ${workstream.name} board`}
+                      className={styles.groupBrowse}
+                      onClick={() => onOpenWorkstream(workstream.id)}
+                      type="button"
+                    >
+                      <IconOpenInFull />
+                    </button>
+                  </Tooltip>
                 </div>
-
-                {open && group.sessions.map((session) => renderItem(session))}
+                {open && (
+                  <div className={styles.wsBody}>
+                    {preview.map((session) => renderItem(session))}
+                    <button
+                      className={styles.wsAll}
+                      onClick={() => onOpenWorkstream(workstream.id)}
+                      type="button"
+                    >
+                      {group.sessions.length > preview.length
+                        ? `All ${group.sessions.length} chats`
+                        : group.sessions.length === 0
+                          ? "No chats yet. Open the board"
+                          : "Open the board"}
+                    </button>
+                  </div>
+                )}
               </div>
             );
-          })
-        )}
+          })}
+        </div>
+
+        <div
+          className={`${styles.ws} ${dropTarget === "loose" ? styles.dropTarget : ""}`}
+          {...dropProps(null)}
+        >
+          <div className={styles.projectsHead}>
+            <span className={styles.projectsLabel}>Loose</span>
+            <span className={styles.wsCount}>{looseOpen.length}</span>
+          </div>
+          {sessions.length === 0 ? (
+            <p className={styles.empty}>
+              No Claude Code sessions found yet. Run claude in a terminal, then reload.
+            </p>
+          ) : (
+            looseOpen.slice(0, looseShown).map((session) => renderItem(session))
+          )}
+          {looseOpen.length > looseShown && (
+            <button
+              className={styles.wsAll}
+              onClick={() => setLooseShown((count) => count + LOOSE_STEP * 4)}
+              type="button"
+            >
+              {looseOpen.length - looseShown} more
+            </button>
+          )}
+          {looseShown > LOOSE_STEP && looseOpen.length > LOOSE_STEP && (
+            <button
+              className={styles.wsAll}
+              onClick={() => setLooseShown(LOOSE_STEP)}
+              type="button"
+            >
+              Show fewer
+            </button>
+          )}
+        </div>
       </div>
 
       <div className={styles.foot}>
@@ -316,18 +470,49 @@ export function Sidebar({
             </span>
           </Tooltip>
         )}
-
         <span>
-          {sessions.length} session{sessions.length === 1 ? "" : "s"} on this machine
+          {sessions.length} session{sessions.length === 1 ? "" : "s"}
         </span>
-        {waitingCount + runningCount > 0 && (
-          <span className={styles.footRun}>
-            {waitingCount > 0 && <span className={styles.footAsk}>{waitingCount} waiting</span>}
-            {waitingCount > 0 && runningCount > 0 && " · "}
-            {runningCount > 0 && `${runningCount} running`}
-          </span>
-        )}
+        <button className={styles.footLink} onClick={onBrowseProjects} type="button">
+          Browse by project
+        </button>
       </div>
+
+      <WorkstreamMenu
+        anchor={menuAnchor}
+        current={menuSession ? (state.assignments[menuSession.sessionId] ?? null) : null}
+        newName={menuSession?.title ?? ""}
+        onClose={() => setMenuAnchor(null)}
+        onPick={(workstreamId) => {
+          if (!menuSession) return;
+          assignSession(menuSession.sessionId, workstreamId);
+          if (workstreamId) setExpanded((current) => new Set(current).add(workstreamId));
+        }}
+        session={
+          menuSession
+            ? {
+                done: state.done.includes(menuSession.sessionId),
+                onDone: (done) => setSessionDone(menuSession.sessionId, done),
+                onPin: () => togglePin(menuSession.sessionId),
+                pinned: pins.includes(menuSession.sessionId),
+              }
+            : undefined
+        }
+      />
+
+      {creating && (
+        <WorkstreamDialog
+          action="Create"
+          initialColor={nextColor(state)}
+          onClose={() => setCreating(false)}
+          onSubmit={(name, color) => {
+            setCreating(false);
+            const id = createWorkstream(name, color);
+            setExpanded((current) => new Set(current).add(id));
+          }}
+          title="New workstream"
+        />
+      )}
     </aside>
   );
 }
