@@ -6,12 +6,20 @@
 .content {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding-top: 8px !important;
+  gap: 8px;
+  padding-top: 4px !important;
+}
+
+.label {
+  padding: 0 4px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--last-fg-secondary);
 }
 
 .colors {
   display: flex;
+  margin-top: 8px;
   flex-wrap: wrap;
   gap: 10px;
 }
