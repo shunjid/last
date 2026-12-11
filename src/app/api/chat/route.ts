@@ -123,7 +123,9 @@ export async function POST(request: Request) {
         ...(useModel ? { model: useModel } : {}),
         ...(useEffort ? { effort: useEffort } : {}),
         ...(sessionId ? { resume: sessionId } : {}),
-        ...(systemPrompt ? { systemPrompt } : {}),
+        ...(systemPrompt
+          ? { systemPrompt: { prompt: systemPrompt, snapshot: false, type: "custom" as const } }
+          : {}),
       };
 
       const run = async () => {

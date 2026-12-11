@@ -24,6 +24,7 @@ export const WORKSTREAM_COLORS = [
 export const EMPTY_STATE: SharedState = {
   assignments: {},
   done: [],
+  epoch: "",
   pins: [],
   prefs: { agentRail: 50, effort: "auto", model: DEFAULT_MODEL, notify: false, theme: "system" },
   revision: 0,

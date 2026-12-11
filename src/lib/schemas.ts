@@ -170,10 +170,24 @@ export const StateOpSchema = z.discriminatedUnion("op", [
   z.strictObject({ op: z.literal("prefs"), prefs: PrefsPatchSchema }),
 ]);
 
+const SideItemSchema = z.object({
+  id: z.string(),
+  question: z.string(),
+  status: z.enum(["asking", "answered", "failed"]),
+  text: z.string(),
+});
+
+export const SideFileSchema = z.record(z.string(), z.array(SideItemSchema));
+
+export const DraftsFileSchema = z.record(
+  z.string(),
+  z.object({ at: z.number(), text: z.string() }),
+);
+
 export const StoredStateSchema = z.object({
   assignments: z.record(z.string(), z.string()).catch({}),
   done: z.array(z.string()).catch([]),
-  drafts: z.record(z.string(), z.object({ at: z.number(), text: z.string() })).catch({}),
+  epoch: z.string().catch(""),
   pins: z.array(z.string()).catch([]),
   prefs: z
     .object({
@@ -185,19 +199,6 @@ export const StoredStateSchema = z.object({
     })
     .catch({ agentRail: 50, effort: "auto", model: "default", notify: false, theme: "system" }),
   revision: z.number().int().nonnegative().catch(0),
-  side: z
-    .record(
-      z.string(),
-      z.array(
-        z.object({
-          id: z.string(),
-          question: z.string(),
-          status: z.enum(["asking", "answered", "failed"]),
-          text: z.string(),
-        }),
-      ),
-    )
-    .catch({}),
   workstreams: z
     .array(
       z.object({

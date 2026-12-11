@@ -198,6 +198,7 @@ export type LiveFrame =
   | { t: "run"; run: ServerRun | null }
   | { t: "state"; state: SharedState }
   | { t: "side"; sessionId: string; items: SideQuestion[] }
+  | { t: "draft"; scope: string; text: string }
   | { t: "ping" };
 
 export type PermissionAsk = {
@@ -357,6 +358,7 @@ export type Prefs = {
 };
 
 export type SharedState = {
+  epoch: string;
   revision: number;
   workstreams: Workstream[];
   assignments: Record<string, string>;

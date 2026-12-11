@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 
 import type { LiveFrame, ProjectSummary, SessionSummary } from "@/lib/types";
 
-import { receiveState } from "./shared-state";
+import { receiveDraft, receiveState } from "./shared-state";
 import { receiveSide } from "./side-questions";
 
 const RECONNECT_MS = 1_000;
@@ -54,6 +54,10 @@ export function useSessionList(onPush: (payload: SessionListPush) => void) {
         }
         if (frame.t === "state") {
           receiveState(frame.state);
+          return;
+        }
+        if (frame.t === "draft") {
+          receiveDraft(frame.scope, frame.text);
           return;
         }
         if (frame.t === "side") {
