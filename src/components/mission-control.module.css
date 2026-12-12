@@ -11,6 +11,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   padding: 18px 24px calc(32px + env(safe-area-inset-bottom, 0px));
 }
 
@@ -267,5 +268,43 @@
 
   .rowAgents {
     grid-column: 2;
+  }
+}
+
+.pull {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  margin: -18px -24px 18px;
+  color: var(--last-fg-secondary);
+}
+
+.pullIcon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--last-radius-full);
+  background: var(--last-surface-high);
+  box-shadow: var(--last-elev-1);
+}
+
+.pullReady {
+  color: var(--last-fg-accent);
+}
+
+.pullBusy .pullIcon {
+  animation: spin 0.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pullBusy .pullIcon {
+    animation: none;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
   }
 }

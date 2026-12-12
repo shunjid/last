@@ -1,19 +1,24 @@
 "use client";
 
 import Button from "@mui/material/Button";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 
 import { agentState, useAgentFeed, useNow } from "@/client/agents";
 import { useIsRunning, useWorkstreamGroups } from "@/client/workstreams";
+import { PULL_THRESHOLD, usePullRefresh } from "@/client/use-pull-refresh";
 import { duration, relativeStamp } from "@/lib/format";
 import type { SessionSummary, Workstream } from "@/lib/types";
 
-import { IconPlus, IconTriangleExclamation } from "./icons";
+import { IconPlus, IconRefresh, IconTriangleExclamation } from "./icons";
 import styles from "./mission-control.module.css";
 import { ViewHeader } from "./view-header";
 
 const MAX_AGENT_FEEDS = 3;
 const MAX_LANES = 4;
+
+function reload() {
+  window.location.reload();
+}
 
 function AgentLanes({ sessionId }: { sessionId: string }) {
   const agents = useAgentFeed(sessionId);
@@ -63,7 +68,7 @@ function Row({
       <span className={styles.rowMain}>
         <span className={styles.rowTitle}>{session.title}</span>
         <span className={styles.sub}>
-          {workstream ? workstream.name : "Loose"} · {session.project} ·{" "}
+          {workstream ? workstream.name : "No workstream"} · {session.project} ·{" "}
           {relativeStamp(session.lastModified)}
         </span>
       </span>
@@ -100,6 +105,8 @@ export function MissionControl({
   sessions: SessionSummary[];
   sidebarHidden: boolean;
 }) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const { pull, refreshing } = usePullRefresh(scrollRef, reload);
   const isRunning = useIsRunning();
   const { groups, state } = useWorkstreamGroups(sessions);
   const workstreamOf = useMemo(
@@ -133,7 +140,22 @@ export function MissionControl({
         subtitle="Everything running, across workstreams"
         title="Mission control"
       />
-      <div className={styles.scroll}>
+      <div className={styles.scroll} ref={scrollRef}>
+        {(pull > 0 || refreshing) && (
+          <div
+            aria-label={refreshing ? "Refreshing" : undefined}
+            className={`${styles.pull} ${refreshing ? styles.pullBusy : ""} ${pull >= PULL_THRESHOLD ? styles.pullReady : ""}`}
+            role={refreshing ? "status" : undefined}
+            style={{ height: pull }}
+          >
+            <span
+              className={styles.pullIcon}
+              style={{ opacity: Math.min(pull / PULL_THRESHOLD, 1), rotate: `${pull * 3}deg` }}
+            >
+              <IconRefresh />
+            </span>
+          </div>
+        )}
         <div className={styles.kpis}>
           <div className={`${styles.kpi} ${styles.kpiWarn}`}>
             <span className={styles.kpiValue}>{waiting.length}</span>
@@ -208,7 +230,7 @@ export function MissionControl({
 
         {looseRunning.length > 0 && (
           <section className={styles.group}>
-            <h2 className={styles.groupHead}>Loose</h2>
+            <h2 className={styles.groupHead}>Other chats</h2>
             {looseRunning.map((session) => (
               <Row
                 feed={fed.has(session.sessionId)}

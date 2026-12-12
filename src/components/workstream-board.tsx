@@ -400,8 +400,8 @@ export function WorkstreamBoard({
       <Dialog maxWidth="xs" onClose={() => setConfirmDelete(false)} open={confirmDelete}>
         <DialogTitle>Delete {workstream.name}?</DialogTitle>
         <DialogContent className={styles.confirm}>
-          Its {group.sessions.length} chat{group.sessions.length === 1 ? "" : "s"} move to Loose and
-          its notes are deleted. The chats themselves stay on disk.
+          Its {group.sessions.length} chat{group.sessions.length === 1 ? "" : "s"} move to Other
+          chats and its notes are deleted. The chats themselves stay on disk.
         </DialogContent>
         <DialogActions>
           <Button color="inherit" onClick={() => setConfirmDelete(false)}>

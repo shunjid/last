@@ -90,3 +90,8 @@ export function useBackGuard(): boolean {
 
   return leaving;
 }
+
+export function replaceUrl(url: string) {
+  if (url === window.location.pathname + window.location.search) return;
+  window.history.replaceState(marked(window.history.state) ? { [MARK]: true } : null, "", url);
+}

@@ -48,4 +48,5 @@ export { default as IconSystem } from "@mui/icons-material/Computer";
 export { default as IconTerminal } from "@mui/icons-material/Terminal";
 export { default as IconToolbox } from "@mui/icons-material/Handyman";
 export { default as IconTriangleExclamation } from "@mui/icons-material/WarningAmber";
+export { default as IconViewKanban } from "@mui/icons-material/ViewKanbanOutlined";
 export { default as IconXmark } from "@mui/icons-material/Close";
