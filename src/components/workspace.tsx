@@ -3,7 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { useBackClose } from "@/client/back";
+import { replaceUrl, useBackClose } from "@/client/back";
 import { migrateLocalStorage } from "@/client/migrate-local";
 import { nextDraftId, type ChatTarget } from "@/client/use-chat";
 import { COMPACT_QUERY, useMediaQuery } from "@/client/use-media-query";
@@ -58,12 +58,14 @@ export function Workspace({
   home,
   loadError,
   projects,
+  sessionId,
   sessions,
 }: {
   folders: FolderChoice[];
   home: string;
   loadError: string | null;
   projects: ProjectSummary[];
+  sessionId?: string;
   sessions: SessionSummary[];
 }) {
   const searchParams = useSearchParams();
@@ -72,7 +74,7 @@ export function Workspace({
   const askedCwd =
     askedCwdRaw && folders.some((folder) => folder.cwd === askedCwdRaw) ? askedCwdRaw : null;
 
-  const askedSession = searchParams.get("session");
+  const askedSession = sessionId ?? searchParams.get("session");
   const shared = useSharedState();
   const askedWorkstreamRaw = searchParams.get("workstream");
   const askedWorkstream = shared.workstreams.some(
@@ -93,7 +95,11 @@ export function Workspace({
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerWorkstream, setPickerWorkstream] = useState<string | null>(null);
-  const [view, setView] = useState<SidebarView>({ kind: "chat" });
+  const [view, setView] = useState<SidebarView>(() =>
+    askedNew || sessions.some((session) => session.sessionId === askedSession)
+      ? { kind: "chat" }
+      : { kind: "mission" },
+  );
   const [mode, setMode] = useState<PermissionMode>(DEFAULT_MODE);
   const models = useModels();
   const compact = useMediaQuery(COMPACT_QUERY);
@@ -111,6 +117,18 @@ export function Workspace({
   const liveSessions = pushed?.sessions ?? sessions;
   const liveProjects = pushed?.projects ?? projects;
   const activeSessionId = pane.sessionId ?? createdId;
+
+  useEffect(() => {
+    if (view.kind !== "chat") {
+      replaceUrl("/");
+    } else if (activeSessionId) {
+      replaceUrl(`/sessions/${encodeURIComponent(activeSessionId)}`);
+    } else {
+      const query = new URLSearchParams({ cwd: pane.cwd, new: "1" });
+      if (pane.workstreamId) query.set("workstream", pane.workstreamId);
+      replaceUrl(`/?${query.toString()}`);
+    }
+  }, [activeSessionId, pane.cwd, pane.workstreamId, view.kind]);
 
   const target = useMemo<ChatTarget>(
     () => ({

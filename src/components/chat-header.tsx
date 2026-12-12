@@ -5,7 +5,6 @@ import IconButton from "@mui/material/IconButton";
 import ListSubheader from "@mui/material/ListSubheader";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
-import Popover from "@mui/material/Popover";
 import Tooltip from "@mui/material/Tooltip";
 import { useColorScheme } from "@mui/material/styles";
 import { useEffect, useRef, useState } from "react";
@@ -18,6 +17,7 @@ import { PHONE_QUERY, useMediaQuery } from "@/client/use-media-query";
 import { basename, homeRelative, tokens, truncateMiddle } from "@/lib/format";
 import type { ResultStats } from "@/lib/types";
 
+import { ChatHeaderSheet } from "./chat-header-sheet";
 import styles from "./chat-header.module.css";
 import {
   IconCards,
@@ -31,6 +31,7 @@ import {
   IconPin,
   IconPinOutlined,
   IconReading,
+  IconRefresh,
   IconQuestionAnswer,
   IconSearch,
   IconSidebar,
@@ -115,13 +116,11 @@ export function ChatHeader({
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const menuOpen = menuAnchor !== null;
   const phone = useMediaQuery(PHONE_QUERY);
-  const identityRef = useRef<HTMLDivElement>(null);
-  const [detailsAnchor, setDetailsAnchor] = useState<HTMLElement | null>(null);
-  const detailsOpen = phone && detailsAnchor !== null;
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const sheetShown = phone && sheetOpen;
   const { mode, setMode } = useColorScheme();
   const currentMode = mode ?? "system";
   useBackClose(menuOpen, () => setMenuAnchor(null));
-  useBackClose(detailsOpen, () => setDetailsAnchor(null));
 
   useEffect(
     () => () => {
@@ -161,109 +160,111 @@ export function ChatHeader({
         </IconButton>
       </Tooltip>
 
-      <div className={styles.identity} ref={identityRef}>
+      <div className={styles.identity}>
         {phone ? (
           <button
-            aria-controls={detailsOpen ? "chat-header-details" : undefined}
-            aria-expanded={detailsOpen}
+            aria-expanded={sheetShown}
             aria-haspopup="dialog"
             className={`${styles.title} ${styles.titleButton}`}
-            onClick={() => setDetailsAnchor(identityRef.current)}
+            onClick={() => setSheetOpen(true)}
             type="button"
           >
+            {busy && <span aria-label="Live" className={styles.livePhone} role="img" />}
             {title}
           </button>
         ) : (
           <span className={styles.title}>{title}</span>
         )}
-        <span className={styles.chips}>
-          <span className={`${styles.chip} ${styles.pathChip}`} title={cwd ?? undefined}>
-            <IconFolder />
-            <span className={`${styles.chipLabel} ${styles.fullPath}`}>
-              {truncateMiddle(homeRelative(cwd, home), 46)}
-            </span>
-            <span className={`${styles.chipLabel} ${styles.repoName}`}>
-              {cwd ? basename(cwd) : "unknown"}
-            </span>
-          </span>
-          <Tooltip title={workstream ? "Change the workstream" : "Add this chat to a workstream"}>
-            <button
-              aria-haspopup="menu"
-              aria-label={
-                workstream ? `Workstream ${workstream.name}. Change it` : "Add to a workstream"
-              }
-              className={`${styles.chip} ${styles.workstreamChip}`}
-              onClick={(event) => setWorkstreamAnchor(event.currentTarget)}
-              type="button"
-            >
-              {workstream ? (
-                <span
-                  aria-hidden
-                  className={styles.workstreamSwatch}
-                  style={{ background: workstream.color }}
-                />
-              ) : (
-                <IconLayerGroup />
-              )}
-              <span className={styles.chipLabel}>
-                {workstream ? truncateMiddle(workstream.name, 28) : "Workstream"}
+        {!phone && (
+          <span className={styles.chips}>
+            <span className={`${styles.chip} ${styles.pathChip}`} title={cwd ?? undefined}>
+              <IconFolder />
+              <span className={`${styles.chipLabel} ${styles.fullPath}`}>
+                {truncateMiddle(homeRelative(cwd, home), 46)}
               </span>
-            </button>
-          </Tooltip>
-          {branch && (
-            <span className={`${styles.chip} ${styles.branchChip}`}>
-              <IconCodeBranch />
-              <span className={styles.chipLabel}>{truncateMiddle(branch, 28)}</span>
+              <span className={`${styles.chipLabel} ${styles.repoName}`}>
+                {cwd ? basename(cwd) : "unknown"}
+              </span>
             </span>
-          )}
-          <ContextMeter stats={contextStats} />
-          {sessionId && (
-            <Tooltip title="Copy the session id, then run claude --resume in your terminal">
+            <Tooltip title={workstream ? "Change the workstream" : "Add this chat to a workstream"}>
               <button
-                aria-label={copied ? "Session id copied" : "Copy the session id"}
-                className={`${styles.chip} ${styles.idChip} ${styles.fineOnly} ${copied ? styles.copied : ""}`}
-                onClick={() => void copyId()}
+                aria-haspopup="menu"
+                aria-label={
+                  workstream ? `Workstream ${workstream.name}. Change it` : "Add to a workstream"
+                }
+                className={`${styles.chip} ${styles.workstreamChip}`}
+                onClick={(event) => setWorkstreamAnchor(event.currentTarget)}
                 type="button"
               >
-                {copied ? <IconCheck /> : <IconCopy />}
-                {sessionId.slice(0, 8)}
+                {workstream ? (
+                  <span
+                    aria-hidden
+                    className={styles.workstreamSwatch}
+                    style={{ background: workstream.color }}
+                  />
+                ) : (
+                  <IconLayerGroup />
+                )}
+                <span className={styles.chipLabel}>
+                  {workstream ? truncateMiddle(workstream.name, 28) : "Workstream"}
+                </span>
               </button>
             </Tooltip>
-          )}
-          {sessionId && (
-            <Tooltip title={pinned ? "Unpin this session" : "Pin this session to the sidebar"}>
-              <button
-                aria-label={pinned ? "Unpin this session" : "Pin this session"}
-                aria-pressed={pinned}
-                className={`${styles.chip} ${styles.idChip} ${styles.pinChip} ${styles.fineOnly} ${pinned ? styles.pinned : ""}`}
-                onClick={() => togglePin(sessionId)}
-                type="button"
-              >
-                {pinned ? <IconPin /> : <IconPinOutlined />}
-              </button>
-            </Tooltip>
-          )}
-          {busy && (
-            <span className={styles.live}>
-              <span className={styles.pulse} />
-              live
-            </span>
-          )}
-        </span>
+            {branch && (
+              <span className={`${styles.chip} ${styles.branchChip}`}>
+                <IconCodeBranch />
+                <span className={styles.chipLabel}>{truncateMiddle(branch, 28)}</span>
+              </span>
+            )}
+            <ContextMeter stats={contextStats} />
+            {sessionId && (
+              <Tooltip title="Copy the session id, then run claude --resume in your terminal">
+                <button
+                  aria-label={copied ? "Session id copied" : "Copy the session id"}
+                  className={`${styles.chip} ${styles.idChip} ${styles.fineOnly} ${copied ? styles.copied : ""}`}
+                  onClick={() => void copyId()}
+                  type="button"
+                >
+                  {copied ? <IconCheck /> : <IconCopy />}
+                  {sessionId.slice(0, 8)}
+                </button>
+              </Tooltip>
+            )}
+            {sessionId && (
+              <Tooltip title={pinned ? "Unpin this session" : "Pin this session to the sidebar"}>
+                <button
+                  aria-label={pinned ? "Unpin this session" : "Pin this session"}
+                  aria-pressed={pinned}
+                  className={`${styles.chip} ${styles.idChip} ${styles.pinChip} ${styles.fineOnly} ${pinned ? styles.pinned : ""}`}
+                  onClick={() => togglePin(sessionId)}
+                  type="button"
+                >
+                  {pinned ? <IconPin /> : <IconPinOutlined />}
+                </button>
+              </Tooltip>
+            )}
+            {busy && (
+              <span className={styles.live}>
+                <span className={styles.pulse} />
+                live
+              </span>
+            )}
+          </span>
+        )}
         <span className={styles.status} role="status">
           {copied ? "Session id copied to the clipboard" : ""}
         </span>
       </div>
 
       <div className={styles.actions}>
-        {onOpenAgents && (
+        {!phone && onOpenAgents && (
           <Tooltip title="Sub-agents">
             <IconButton aria-label="Show sub-agents" className={styles.tap} onClick={onOpenAgents}>
               <IconSubAgent />
             </IconButton>
           </Tooltip>
         )}
-        {onOpenSideQuestions && (
+        {!phone && onOpenSideQuestions && (
           <Tooltip title="Side questions">
             <IconButton
               aria-label="Show side questions"
@@ -274,7 +275,7 @@ export function ChatHeader({
             </IconButton>
           </Tooltip>
         )}
-        {onOpenFind && (
+        {!phone && onOpenFind && (
           <button
             aria-label="Search this session"
             className={`${styles.palette} ${styles.find}`}
@@ -299,12 +300,15 @@ export function ChatHeader({
         <ThemeToggle className={styles.fineOnly} />
         <Tooltip title="More actions">
           <IconButton
-            aria-controls={menuOpen ? "chat-header-menu" : undefined}
-            aria-expanded={menuOpen}
-            aria-haspopup="menu"
+            aria-controls={!phone && menuOpen ? "chat-header-menu" : undefined}
+            aria-expanded={phone ? sheetShown : menuOpen}
+            aria-haspopup={phone ? "dialog" : "menu"}
             aria-label="More actions"
             className={`${styles.tap} ${styles.more}`}
-            onClick={(event) => setMenuAnchor(event.currentTarget)}
+            onClick={(event) => {
+              if (phone) setSheetOpen(true);
+              else setMenuAnchor(event.currentTarget);
+            }}
           >
             <IconMore />
           </IconButton>
@@ -332,18 +336,6 @@ export function ChatHeader({
         transformOrigin={{ horizontal: "right", vertical: "top" }}
         variant="menu"
       >
-        {phone && (
-          <MenuItem
-            className={styles.menuItem}
-            onClick={() => {
-              setMenuAnchor(null);
-              onOpenPalette();
-            }}
-          >
-            <IconMessages />
-            Jump to a session
-          </MenuItem>
-        )}
         {onToggleReading && (
           <MenuItem
             className={styles.menuItem}
@@ -394,7 +386,17 @@ export function ChatHeader({
             {pinned ? "Unpin this session" : "Pin this session"}
           </MenuItem>
         )}
-        {(phone || sessionId) && <Divider />}
+        <MenuItem
+          className={styles.menuItem}
+          onClick={() => {
+            setMenuAnchor(null);
+            window.location.reload();
+          }}
+        >
+          <IconRefresh />
+          Refresh
+        </MenuItem>
+        <Divider />
         <ListSubheader aria-hidden className={styles.menuHead}>
           Theme
         </ListSubheader>
@@ -416,29 +418,31 @@ export function ChatHeader({
         ))}
       </Menu>
 
-      <Popover
-        anchorEl={detailsAnchor}
-        anchorOrigin={{ horizontal: "left", vertical: "bottom" }}
-        id="chat-header-details"
-        onClose={() => setDetailsAnchor(null)}
-        open={detailsOpen}
-        slotProps={{
-          paper: { "aria-label": "Session details", className: styles.details, role: "dialog" },
+      <ChatHeaderSheet
+        branch={branch}
+        cardsView={cardsView}
+        contextStats={contextStats}
+        copied={copied}
+        cwd={cwd}
+        home={home}
+        onChangeWorkstream={setWorkstreamAnchor}
+        onClose={() => setSheetOpen(false)}
+        onCopyId={() => void copyId()}
+        onOpenAgents={onOpenAgents}
+        onOpenFind={onOpenFind}
+        onOpenPalette={onOpenPalette}
+        onOpenSideQuestions={onOpenSideQuestions}
+        onToggleCards={onToggleCards}
+        onTogglePin={() => {
+          if (sessionId) togglePin(sessionId);
         }}
-        transformOrigin={{ horizontal: "left", vertical: "top" }}
-      >
-        <p className={styles.detailsTitle}>{title}</p>
-        <p className={styles.detailsRow}>
-          <IconFolder />
-          <span>{homeRelative(cwd, home)}</span>
-        </p>
-        {branch && (
-          <p className={styles.detailsRow}>
-            <IconCodeBranch />
-            <span>{branch}</span>
-          </p>
-        )}
-      </Popover>
+        onToggleReading={onToggleReading}
+        open={sheetShown}
+        pinned={pinned}
+        sessionId={sessionId}
+        title={title}
+        workstream={workstream}
+      />
     </header>
   );
 }

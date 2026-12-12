@@ -3,7 +3,6 @@
 import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
-import Link from "next/link";
 import { useMemo, useState, type DragEvent } from "react";
 
 import { usePins } from "@/client/pins";
@@ -26,12 +25,12 @@ import {
   IconCodeBranch,
   IconLayerGroup,
   IconMoreHoriz,
-  IconOpenInFull,
   IconPlus,
   IconSearch,
   IconSidebar,
   IconSparkles,
   IconTriangleExclamation,
+  IconViewKanban,
 } from "./icons";
 import styles from "./sidebar.module.css";
 import { WorkstreamDialog } from "./workstream-dialog";
@@ -244,13 +243,13 @@ export function Sidebar({
     <aside className={styles.root}>
       <div className={styles.top}>
         <div className={styles.brand}>
-          <Tooltip title="Back to the home page">
-            <Link className={styles.home} href="/">
+          <Tooltip title="Open mission control">
+            <button className={styles.home} onClick={onOpenMission} type="button">
               <span className={styles.mark}>
                 <IconSparkles />
               </span>
               <span className={styles.wordmark}>LAST</span>
-            </Link>
+            </button>
           </Tooltip>
           <span className={styles.spacer} />
           <Tooltip title="Hide the sidebar (⌘B)">
@@ -367,44 +366,52 @@ export function Sidebar({
                           <span className={styles.quiet}> running</span>
                         </span>
                       )}
-                      <span className={styles.wsCount}>{group.sessions.length}</span>
+                      {group.waiting + group.running === 0 && (
+                        <span className={styles.wsCount}>{group.sessions.length}</span>
+                      )}
                     </span>
                   </button>
                   <Tooltip title="New chat in this workstream">
                     <button
                       aria-label={`New chat in ${workstream.name}`}
-                      className={styles.groupBrowse}
+                      className={`${styles.groupBrowse} ${styles.wsQuickNew}`}
                       onClick={() => onNewChat(workstream.id)}
                       type="button"
                     >
                       <IconPlus />
                     </button>
                   </Tooltip>
-                  <Tooltip title="Open the workstream board">
-                    <button
-                      aria-label={`Open the ${workstream.name} board`}
-                      className={styles.groupBrowse}
-                      onClick={() => onOpenWorkstream(workstream.id)}
-                      type="button"
-                    >
-                      <IconOpenInFull />
-                    </button>
-                  </Tooltip>
                 </div>
                 {open && (
                   <div className={styles.wsBody}>
                     {preview.map((session) => renderItem(session))}
-                    <button
-                      className={styles.wsAll}
-                      onClick={() => onOpenWorkstream(workstream.id)}
-                      type="button"
-                    >
-                      {group.sessions.length > preview.length
-                        ? `All ${group.sessions.length} chats`
-                        : group.sessions.length === 0
-                          ? "No chats yet. Open the board"
-                          : "Open the board"}
-                    </button>
+                    {openSessions.length > preview.length && (
+                      <button
+                        className={styles.wsAll}
+                        onClick={() => onOpenWorkstream(workstream.id)}
+                        type="button"
+                      >
+                        {openSessions.length - preview.length} more on the board
+                      </button>
+                    )}
+                    <div className={styles.wsActions}>
+                      <button
+                        className={`${styles.wsAction} ${styles.wsActionMain}`}
+                        onClick={() => onNewChat(workstream.id)}
+                        type="button"
+                      >
+                        <IconPlus />
+                        New chat
+                      </button>
+                      <button
+                        className={styles.wsAction}
+                        onClick={() => onOpenWorkstream(workstream.id)}
+                        type="button"
+                      >
+                        <IconViewKanban />
+                        Board
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -443,7 +450,7 @@ export function Sidebar({
           {...dropProps(null)}
         >
           <div className={styles.projectsHead}>
-            <span className={styles.projectsLabel}>Loose</span>
+            <span className={styles.projectsLabel}>Other chats</span>
             <span className={styles.wsCount}>{looseOpen.length}</span>
           </div>
           {sessions.length === 0 ? (

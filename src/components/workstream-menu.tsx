@@ -78,7 +78,7 @@ export function WorkstreamMenu({
           selected={current === null}
         >
           <span aria-hidden className={`${styles.swatch} ${styles.loose}`} />
-          <span className={styles.label}>Loose</span>
+          <span className={styles.label}>No workstream</span>
           {current === null && <IconCheck className={styles.check} />}
         </MenuItem>
         <MenuItem

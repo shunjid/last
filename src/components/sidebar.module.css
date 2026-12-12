@@ -31,8 +31,12 @@
   min-width: 0;
   padding: 4px 10px 4px 4px;
   margin: -4px -10px -4px -4px;
+  border: 0;
   border-radius: var(--last-radius-full);
+  background: none;
   color: inherit;
+  font: inherit;
+  cursor: pointer;
   text-decoration: none;
   transition: background var(--last-duration-sm) var(--last-ease-standard);
 }
@@ -586,26 +590,31 @@
 
 .badge {
   flex: none;
-  min-width: 20px;
-  padding: 1px 7px;
-  border-radius: var(--last-radius-full);
-  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 16px;
-  text-align: center;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
   text-transform: none;
 }
 
+.badge::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
 .badgeWarn {
-  background: var(--last-bg-warning-container);
-  color: var(--last-fg-warning-container);
+  color: var(--last-fg-warning);
 }
 
 .badgeRun {
-  background: var(--last-bg-primary-container);
-  color: var(--last-fg-primary-container);
+  color: var(--last-fg-success-strong);
 }
 
 .hint {
@@ -631,7 +640,7 @@
   align-items: center;
   gap: 2px;
   padding-right: 4px;
-  border-radius: var(--last-radius-full);
+  border-radius: var(--last-radius-md);
 }
 
 .wsHead:hover {
@@ -663,7 +672,7 @@
 .wsToggle:focus-visible {
   outline: 2px solid var(--last-border-focus);
   outline-offset: -2px;
-  border-radius: var(--last-radius-full);
+  border-radius: var(--last-radius-md);
 }
 
 .wsSwatch,
@@ -683,15 +692,62 @@
 .wsName {
   flex: 1;
   min-width: 0;
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .wsRoll {
+  flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
+}
+
+.wsActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 8px 8px;
+}
+
+.wsAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--last-border-secondary);
+  border-radius: var(--last-radius-full);
+  background: none;
+  color: var(--last-fg-secondary);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: background var(--last-duration-sm) var(--last-ease-standard);
+}
+
+.wsAction svg {
+  font-size: 16px;
+}
+
+.wsAction:hover {
+  background: var(--last-state-hover);
+  color: var(--last-fg-default);
+}
+
+.wsAction:focus-visible {
+  outline: 2px solid var(--last-border-focus);
+  outline-offset: 2px;
+}
+
+.wsActionMain {
+  border-color: transparent;
+  background: var(--last-surface-highest);
+  color: var(--last-fg-default);
 }
 
 .wsCount {
@@ -833,6 +889,21 @@
   .wsAll,
   .footLink {
     min-height: var(--last-tap);
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .wsHead .wsQuickNew {
+    display: none;
+  }
+
+  .wsHead {
+    padding-right: 8px;
+  }
+
+  .wsAction {
+    min-height: 40px;
+    padding: 0 14px;
   }
 }
 

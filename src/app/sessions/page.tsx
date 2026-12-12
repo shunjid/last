@@ -1,31 +1,14 @@
-import os from "node:os";
+import { redirect } from "next/navigation";
 
-import { Workspace } from "@/components/workspace";
-import { knownFolders } from "@/server/folders";
-import { fetchSessions, groupProjects } from "@/server/sessions";
-
-export const dynamic = "force-dynamic";
-
-export default async function Page() {
-  let sessions: Awaited<ReturnType<typeof fetchSessions>> = [];
-  let loadError: string | null = null;
-
-  try {
-    sessions = await fetchSessions();
-  } catch (error) {
-    console.error("[last:sessions]", error);
-    loadError = "Could not read ~/.claude/projects. Is Claude Code installed for this user?";
+export default async function Page({ searchParams }: PageProps<"/sessions">) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(await searchParams)) {
+    for (const item of Array.isArray(value) ? value : value === undefined ? [] : [value]) {
+      query.append(key, item);
+    }
   }
-
-  const folders = await knownFolders(sessions);
-
-  return (
-    <Workspace
-      folders={folders}
-      home={os.homedir()}
-      loadError={loadError}
-      projects={groupProjects(sessions)}
-      sessions={sessions}
-    />
-  );
+  const session = query.get("session");
+  if (session) redirect(`/sessions/${encodeURIComponent(session)}`);
+  const search = query.toString();
+  redirect(search ? `/?${search}` : "/");
 }

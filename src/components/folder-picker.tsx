@@ -140,7 +140,7 @@ export function FolderPicker({
               role="radio"
               type="button"
             >
-              Loose
+              No workstream
             </button>
             {workstreams.map((workstream) => (
               <button
@@ -167,7 +167,7 @@ export function FolderPicker({
           <span className={styles.workstreamsHint}>
             {chosenWorkstream
               ? `The chat joins ${chosenWorkstream.name} and gets its shared notes.`
-              : "Loose chats can be filed later from their ⋯ menu or the header chip."}
+              : "Chats without a workstream can be filed later from their ⋯ menu or the header chip."}
           </span>
         </div>
         <TextField

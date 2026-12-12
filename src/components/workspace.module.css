@@ -58,6 +58,13 @@
   }
 }
 
+@media (max-width: 640px) {
+  .rail {
+    width: 100vw;
+    box-shadow: none;
+  }
+}
+
 @keyframes fade {
   from {
     opacity: 0;

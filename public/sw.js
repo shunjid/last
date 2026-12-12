@@ -23,7 +23,7 @@ self.addEventListener("notificationclick", (event) => {
         client.postMessage({ sessionId, type: "open-session" });
         return;
       }
-      const target = sessionId ? `/?session=${encodeURIComponent(sessionId)}` : "/";
+      const target = sessionId ? `/sessions/${encodeURIComponent(sessionId)}` : "/";
       if (self.clients.openWindow) await self.clients.openWindow(target);
     })(),
   );
