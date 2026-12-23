@@ -30,6 +30,7 @@ import { relativeStamp, truncateMiddle } from "@/lib/format";
 import type { SessionSummary } from "@/lib/types";
 
 import {
+  IconChevronRight,
   IconCodeBranch,
   IconMore,
   IconMoreHoriz,
@@ -124,6 +125,7 @@ export function WorkstreamBoard({
   const phone = useMediaQuery(PHONE_QUERY);
   const [olderShown, setOlderShown] = useState<Set<SessionStatus>>(new Set());
   const [tab, setTab] = useState<"chats" | "notes">("chats");
+  const [closedLanes, setClosedLanes] = useState<Set<SessionStatus>>(new Set(["done"]));
   const [renaming, setRenaming] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [moreAnchor, setMoreAnchor] = useState<HTMLElement | null>(null);
@@ -167,6 +169,7 @@ export function WorkstreamBoard({
   const general = workstream.id === GENERAL_ID;
   const newChatTarget = general ? null : workstream.id;
   const activity = group.sessions.slice(0, 10);
+  const tabbed = phone || beside;
 
   return (
     <section className={`${styles.root} ${beside ? styles.beside : ""}`}>
@@ -218,7 +221,7 @@ export function WorkstreamBoard({
         title={workstream.name}
       />
 
-      {phone && (
+      {tabbed && (
         <div aria-label="Board sections" className={styles.tabs} role="tablist">
           <button
             aria-selected={tab === "chats"}
@@ -242,7 +245,99 @@ export function WorkstreamBoard({
       )}
 
       <div className={styles.body}>
-        {(!phone || tab === "chats") && (
+        {beside && !phone && tab === "chats" && (
+          <div className={styles.lanes}>
+            {COLUMNS.map((column) => {
+              const all = columns.get(column.status) ?? [];
+              const aged = general && AGED.includes(column.status);
+              const list =
+                aged && !olderShown.has(column.status)
+                  ? all.filter((session) => now - session.lastModified <= RECENT_MS)
+                  : all;
+              const hidden = all.length - list.length;
+              const empty = all.length === 0;
+              const open = !empty && !closedLanes.has(column.status);
+              const laneId = `lane-${column.status}`;
+              return (
+                <div
+                  className={`${styles.lane} ${open ? styles.laneOpen : ""}`}
+                  key={column.status}
+                  style={open ? { flexGrow: Math.min(Math.max(list.length, 1), 8) } : undefined}
+                >
+                  <button
+                    aria-controls={open ? laneId : undefined}
+                    aria-expanded={empty ? undefined : open}
+                    className={styles.laneHead}
+                    disabled={empty}
+                    onClick={() =>
+                      setClosedLanes((current) => {
+                        const next = new Set(current);
+                        if (next.has(column.status)) next.delete(column.status);
+                        else next.add(column.status);
+                        return next;
+                      })
+                    }
+                    type="button"
+                  >
+                    <IconChevronRight aria-hidden className={styles.chevron} />
+                    <span aria-hidden className={`${styles.dot} ${styles[column.status]}`} />
+                    {column.label}
+                    {!open && !empty && <span className={styles.lanePeek}>· {all[0].title}</span>}
+                    <span className={styles.columnCount}>{empty ? "—" : all.length}</span>
+                  </button>
+                  {open && (
+                    <div className={styles.laneList} id={laneId}>
+                      {list.length === 0 && <p className={styles.empty}>{column.empty}</p>}
+                      {list.map((session) => (
+                        <div className={styles.rowWrap} key={session.sessionId}>
+                          <button
+                            aria-current={session.sessionId === selectedId || undefined}
+                            className={`${styles.row} ${session.sessionId === selectedId ? styles.rowOn : ""}`}
+                            onClick={() => onSelect(session)}
+                            title={session.title}
+                            type="button"
+                          >
+                            <span className={styles.rowTitle}>{session.title}</span>
+                            {session.waiting && <span className={styles.rowAsk}>answer</span>}
+                            <span className={styles.rowWhen}>
+                              {column.status === "running"
+                                ? "now"
+                                : relativeStamp(session.lastModified)}
+                            </span>
+                          </button>
+                          <button
+                            aria-label={`Actions for ${session.title}`}
+                            className={styles.rowMore}
+                            onClick={(event) => {
+                              setCardSession(session);
+                              setCardAnchor(event.currentTarget);
+                            }}
+                            type="button"
+                          >
+                            <IconMoreHoriz />
+                          </button>
+                        </div>
+                      ))}
+                      {hidden > 0 && (
+                        <button
+                          className={styles.older}
+                          onClick={() =>
+                            setOlderShown((current) => new Set(current).add(column.status))
+                          }
+                          type="button"
+                        >
+                          Show older · {hidden}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {!beside && (!phone || tab === "chats") && (
           <div className={styles.board}>
             {COLUMNS.map((column) => {
               const all = columns.get(column.status) ?? [];
@@ -321,7 +416,7 @@ export function WorkstreamBoard({
           </div>
         )}
 
-        {(!phone || tab === "notes") && (
+        {(!tabbed || tab === "notes") && (
           <aside className={styles.side}>
             {!general && (
               <div>
