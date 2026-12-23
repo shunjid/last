@@ -292,6 +292,7 @@ export const theme = createTheme({
       styleOverrides: {
         "html, body": {
           height: "100dvh",
+          overflow: "hidden",
           overscrollBehavior: "none",
         },
         body: {
@@ -310,6 +311,7 @@ export const theme = createTheme({
         },
         "#app-root": {
           height: "100dvh",
+          overflow: "clip",
         },
         "::selection": {
           background: "var(--mui-palette-background-accentSubtle)",
