@@ -87,15 +87,17 @@ whole Claude Code history and can run Bash on your machine as you.
 So: do not run LAST on a shared or multi-user machine, and do not port-forward or tunnel port 4123.
 Check whether your editor forwards ports for you.
 
-Every tool call asks you first in Ask before changes, Auto-accept edits, and Plan only. In Auto mode
-it doesn't: Anthropic's classifier silently approves calls it's confident about, and a call it's
-confident should be denied just shows up as a warning after the fact. Only the calls it isn't sure
-about still reach you. Auto is the default, so switch to Ask before changes if you want to see
-everything before it runs.
+In Ask before changes, Auto-accept edits, and Plan only, every tool call asks you first unless your
+Claude Code allow list already permits it. In Auto mode it doesn't: Anthropic's classifier silently
+approves calls it's confident about, and a call it's confident should be denied just shows up as a
+warning after the fact. Only the calls it isn't sure about still reach you. Auto is the default, so
+switch to Ask before changes if you want to see everything before it runs.
 
-LAST loads no Claude Code settings files by default, so nothing on your CLI allow list runs
-unprompted. The trade-off is that `CLAUDE.md` and `AGENTS.md` are not loaded either. Set
-`LAST_SETTING_SOURCES=project` to opt back in, or `user,project,local` for full CLI parity.
+LAST loads your Claude Code settings. Your user settings always load, so your MCP servers, plugins,
+allow list and hooks work in LAST as they do in the terminal. A folder's own settings and its
+`CLAUDE.md` load only if you have accepted Claude Code's trust prompt for that folder or a folder
+above it. LAST never shows that prompt itself, so run `claude` in a folder once to trust it. Set
+`LAST_SETTING_SOURCES` to pick the sources yourself; an empty value loads no settings at all.
 
 Typing "ultracode" in a message is a built-in Claude Code trigger, not a LAST feature. It opts that
 turn into the Workflow tool, which can spawn several subagents at once. It needs Workflows enabled
