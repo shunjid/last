@@ -100,6 +100,12 @@ Responsive layout has two breakpoints: 900px turns the sidebar into a drawer, 64
 layout. Both live in the CSS modules, and `src/client/use-media-query.ts` mirrors them for the few
 places that need the value in JavaScript.
 
+`globals.css` also holds the two `::highlight()` rules for search inside a chat. Turbopack's CSS
+parser does not know `::highlight()` yet and reports a warning on every compile, but the rules reach
+the browser unchanged. `next.config.ts` hides that one warning with `turbopack.ignoreIssue`, matched
+on the file and the message, so any other problem in `globals.css` still shows. If a Next upgrade
+changes that message, the warning comes back and the pattern needs an update.
+
 ## Fonts
 
 Body text is [Google Sans](https://fonts.google.com/specimen/Google+Sans); monospace is Google Sans
@@ -110,6 +116,11 @@ nothing is redistributed by this repository. If you need a fully open font stack
 
 A first build needs an internet connection, because `next/font/google` fetches the fonts at compile
 time. It caches them afterwards.
+
+The fallback stacks are set once, on each font's `fallback` option in `src/app/layout.tsx`, so
+`--font-sans` and `--font-mono` carry the whole stack and `globals.css` and `theme.ts` only alias
+them. Next has no fallback metrics for either face, so without an explicit `fallback` it prints a
+warning on every compile and builds no fallback face anyway.
 
 ## Network surface
 
