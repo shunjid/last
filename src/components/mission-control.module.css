@@ -360,34 +360,57 @@
   color: var(--last-fg-success-strong);
 }
 
-.recent {
+.zone {
   max-width: 960px;
-  margin-top: 28px;
 }
 
-.recentHead {
+.zoneRecent {
+  margin-top: 28px;
+  padding-top: 18px;
+  border-top: 1px solid var(--last-border-secondary);
+}
+
+.zoneHead {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 12px;
-  margin-bottom: 10px;
+  align-items: center;
+  gap: 4px 10px;
+  margin-bottom: 12px;
   padding: 0 4px;
 }
 
-.recentTitle {
+.zoneDot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.zoneTitle {
   margin: 0;
   font-size: 16px;
   font-weight: 500;
 }
 
-.recentSub {
+.zoneRecent .zoneTitle {
+  color: var(--last-fg-secondary);
+}
+
+.zoneSub {
   flex: 1;
   min-width: 0;
   font-size: 12px;
   color: var(--last-fg-tertiary);
 }
 
-.recentToggle {
+.zoneEmpty {
+  margin: 0 0 18px;
+  padding: 0 4px;
+  font-size: 13px;
+  color: var(--last-fg-tertiary);
+}
+
+.zoneToggle {
   min-height: 32px;
   padding: 0 10px;
   border: 0;
@@ -399,21 +422,46 @@
   cursor: pointer;
 }
 
-.recentToggle:hover {
+.zoneToggle:hover {
   background: var(--last-surface-high);
 }
 
+/* Idle rows recede so they never blur into the active ones. */
+.row.rowIdle {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--last-border-secondary);
+}
+
+.row.rowIdle:hover {
+  background: var(--last-surface-low);
+}
+
+.rowIdle .rowTitle {
+  font-weight: 400;
+  color: var(--last-fg-secondary);
+}
+
+.zoneRecent .groupName {
+  color: var(--last-fg-secondary);
+  font-size: 13px;
+}
+
+.row.rowOn {
+  background: var(--last-bg-primary-container);
+  box-shadow: inset 0 0 0 1px var(--last-border-accent);
+}
+
 @media (max-width: 640px) {
-  .recent {
+  .zoneRecent {
     margin-top: 20px;
   }
 
-  .recentSub {
+  .zoneSub {
     flex-basis: 100%;
     order: 3;
   }
 
-  .recentTitle {
+  .zoneTitle {
     flex: 1;
   }
 }

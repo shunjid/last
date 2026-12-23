@@ -67,7 +67,7 @@ function Row({
   return (
     <button
       aria-current={selected || undefined}
-      className={`${styles.row} ${selected ? styles.rowOn : ""}`}
+      className={`${styles.row} ${recent ? styles.rowIdle : ""} ${selected ? styles.rowOn : ""}`}
       onClick={() => onSelect(session)}
       type="button"
     >
@@ -192,6 +192,7 @@ export function MissionControl({
     hidden ? [] : running.slice(0, MAX_AGENT_FEEDS).map((session) => session.sessionId),
   );
   const activeGroups = groups.filter((group) => group.running + group.waiting > 0);
+  const activeCount = waiting.length + running.length;
 
   return (
     <section className={`${styles.root} ${beside ? styles.beside : ""}`}>
@@ -238,64 +239,78 @@ export function MissionControl({
           </div>
         </div>
 
-        {waiting.length + running.length === 0 && recentCount === 0 && (
+        {activeCount === 0 && recentCount === 0 && (
           <p className={styles.empty}>
             Nothing is running and nothing is waiting on you. Start a chat, or open a workstream
             from the sidebar.
           </p>
         )}
 
-        {waiting.length > 0 && (
-          <section className={styles.group}>
-            <h2 className={styles.groupHead}>Needs you</h2>
-            {waiting.map((session) => (
-              <Row
-                feed={false}
-                key={session.sessionId}
-                onSelect={onSelect}
-                selected={session.sessionId === selectedId}
-                session={session}
-                workstream={workstreamOf.get(session.sessionId) as Workstream}
+        {(activeCount > 0 || recentCount > 0) && (
+          <section aria-label="Active chats" className={`${styles.zone} ${styles.zoneActive}`}>
+            <div className={styles.zoneHead}>
+              <span
+                aria-hidden
+                className={`${styles.zoneDot} ${activeCount > 0 ? styles.dotRun : styles.dotIdle}`}
               />
-            ))}
+              <h2 className={styles.zoneTitle}>Active</h2>
+              <span className={styles.zoneSub}>Running or waiting on you · {activeCount}</span>
+            </div>
+            {activeCount === 0 && <p className={styles.zoneEmpty}>Nothing is running right now.</p>}
+            {waiting.length > 0 && (
+              <section className={styles.group}>
+                <h2 className={styles.groupHead}>Needs you</h2>
+                {waiting.map((session) => (
+                  <Row
+                    feed={false}
+                    key={session.sessionId}
+                    onSelect={onSelect}
+                    selected={session.sessionId === selectedId}
+                    session={session}
+                    workstream={workstreamOf.get(session.sessionId) as Workstream}
+                  />
+                ))}
+              </section>
+            )}
+
+            {groups.map((group) => {
+              const list = running.filter(
+                (session) => workstreamOf.get(session.sessionId) === group.workstream,
+              );
+              if (list.length === 0) return null;
+              return (
+                <section className={styles.group} key={group.workstream.id}>
+                  <GroupHead
+                    onOpen={() => onOpenWorkstream(group.workstream.id)}
+                    workstream={group.workstream}
+                  />
+                  {list.map((session) => (
+                    <Row
+                      feed={fed.has(session.sessionId)}
+                      key={session.sessionId}
+                      onSelect={onSelect}
+                      selected={session.sessionId === selectedId}
+                      session={session}
+                      workstream={group.workstream}
+                    />
+                  ))}
+                </section>
+              );
+            })}
           </section>
         )}
 
-        {groups.map((group) => {
-          const list = running.filter(
-            (session) => workstreamOf.get(session.sessionId) === group.workstream,
-          );
-          if (list.length === 0) return null;
-          return (
-            <section className={styles.group} key={group.workstream.id}>
-              <GroupHead
-                onOpen={() => onOpenWorkstream(group.workstream.id)}
-                workstream={group.workstream}
-              />
-              {list.map((session) => (
-                <Row
-                  feed={fed.has(session.sessionId)}
-                  key={session.sessionId}
-                  onSelect={onSelect}
-                  selected={session.sessionId === selectedId}
-                  session={session}
-                  workstream={group.workstream}
-                />
-              ))}
-            </section>
-          );
-        })}
-
         {recentCount > 0 && (
-          <section className={styles.recent}>
-            <div className={styles.recentHead}>
-              <h2 className={styles.recentTitle}>Recent</h2>
-              <span className={styles.recentSub}>
-                Idle chats from the last 2 days · {recentCount}
+          <section aria-label="Recent idle chats" className={`${styles.zone} ${styles.zoneRecent}`}>
+            <div className={styles.zoneHead}>
+              <span aria-hidden className={`${styles.zoneDot} ${styles.dotIdle}`} />
+              <h2 className={styles.zoneTitle}>Recent · idle</h2>
+              <span className={styles.zoneSub}>
+                Nothing running, touched in the last 2 days · {recentCount}
               </span>
               <button
                 aria-expanded={recentOpen}
-                className={styles.recentToggle}
+                className={styles.zoneToggle}
                 onClick={() => setRecentOpen((open) => !open)}
                 type="button"
               >
