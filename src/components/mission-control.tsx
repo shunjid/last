@@ -1,21 +1,26 @@
 "use client";
 
 import Button from "@mui/material/Button";
-import { useMemo, useRef, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 
 import { agentState, useAgentFeed, useNow } from "@/client/agents";
-import { statusOf, useIsRunning, useWorkstreamGroups } from "@/client/workstreams";
+import { currentShared, dispatch } from "@/client/shared-state";
+import { GENERAL_ID, statusOf, useIsRunning, useWorkstreamGroups } from "@/client/workstreams";
 import { PULL_THRESHOLD, usePullRefresh } from "@/client/use-pull-refresh";
 import { duration, relativeStamp } from "@/lib/format";
 import type { SessionSummary, Workstream } from "@/lib/types";
 
-import { IconPlus, IconRefresh, IconTriangleExclamation, IconViewKanban } from "./icons";
+import { IconChevronRight, IconPlus, IconRefresh, IconViewKanban } from "./icons";
 import styles from "./mission-control.module.css";
 import { ViewHeader } from "./view-header";
 
 const MAX_AGENT_FEEDS = 3;
 const MAX_LANES = 4;
 const RECENT_MS = 48 * 60 * 60 * 1000;
+const SECTIONS = ["waiting", "running", "recent"] as const;
+
+type Section = (typeof SECTIONS)[number];
+type Group = { sessions: SessionSummary[]; workstream: Workstream };
 
 function reload() {
   window.location.reload();
@@ -27,9 +32,7 @@ function AgentLanes({ sessionId }: { sessionId: string }) {
   const running = agents.filter(
     (agent) => agent.depth <= 1 && agentState(agent, true, now) === "running",
   );
-  if (running.length === 0) {
-    return <span className={styles.sub}>No sub-agents running</span>;
-  }
+  if (running.length === 0) return null;
   return (
     <span className={styles.lanes}>
       {running.slice(0, MAX_LANES).map((agent) => (
@@ -51,82 +54,78 @@ function AgentLanes({ sessionId }: { sessionId: string }) {
 
 function Row({
   feed,
+  meta,
   onSelect,
-  recent,
   selected,
   session,
-  workstream,
+  status,
 }: {
   feed: boolean;
-  recent?: "done" | "idle";
+  meta: string;
   onSelect: (session: SessionSummary) => void;
   selected: boolean;
   session: SessionSummary;
-  workstream: Workstream;
+  status: Section;
 }) {
   return (
     <button
       aria-current={selected || undefined}
-      className={`${styles.row} ${recent ? styles.rowIdle : ""} ${selected ? styles.rowOn : ""}`}
+      className={`${styles.row} ${selected ? styles.rowOn : ""}`}
       onClick={() => onSelect(session)}
       type="button"
     >
       <span
         aria-hidden
-        className={`${styles.dot} ${recent ? styles.dotIdle : session.waiting ? styles.dotWait : styles.dotRun}`}
+        className={`${styles.dot} ${status === "waiting" ? styles.dotWait : status === "running" ? styles.dotRun : styles.dotIdle}`}
       />
-      <span className={styles.rowMain}>
-        <span className={styles.rowTitle}>{session.title}</span>
-        <span className={styles.sub}>
-          {workstream.name} · {session.project} · {relativeStamp(session.lastModified)}
-        </span>
+      <span className={`${styles.rowTitle} ${status === "recent" ? styles.rowTitleIdle : ""}`}>
+        {session.title}
       </span>
-      <span className={styles.rowAgents}>
-        {recent ? (
-          <span className={`${styles.tag} ${recent === "done" ? styles.tagDone : ""}`}>
-            {recent === "done" ? "Done" : "Paused"}
-          </span>
-        ) : session.waiting ? (
-          <span className={styles.ask}>
-            <IconTriangleExclamation />
-            Waiting for your answer. Open the chat to reply.
-          </span>
-        ) : feed ? (
-          <AgentLanes sessionId={session.sessionId} />
-        ) : (
-          <span className={styles.sub}>Open the chat to see its sub-agents</span>
-        )}
-      </span>
+      <span className={styles.sub}>{meta}</span>
+      {feed && <AgentLanes sessionId={session.sessionId} />}
     </button>
   );
 }
 
-function GroupHead({
+function Disclosure({
+  actions,
+  children,
   count,
-  onOpen,
-  workstream,
+  label,
+  lead,
+  nested,
+  note,
+  onToggle,
+  open,
 }: {
-  count?: number;
-  onOpen: () => void;
-  workstream: Workstream;
+  actions?: ReactNode;
+  children: ReactNode;
+  count: number;
+  label: string;
+  lead: ReactNode;
+  nested?: boolean;
+  note?: string;
+  onToggle: () => void;
+  open: boolean;
 }) {
   return (
-    <h2 className={styles.groupHead}>
-      <span className={styles.groupName}>
-        <span aria-hidden className={styles.swatch} style={{ background: workstream.color }} />
-        {workstream.name}
-        {count !== undefined && <span className={styles.groupMeta}>{count}</span>}
-      </span>
-      <button
-        aria-label={`Open the ${workstream.name} board`}
-        className={styles.boardLink}
-        onClick={onOpen}
-        type="button"
-      >
-        <IconViewKanban />
-        Board
-      </button>
-    </h2>
+    <section className={nested ? styles.group : styles.section}>
+      <div className={`${styles.head} ${open ? styles.open : ""}`}>
+        <button aria-expanded={open} className={styles.toggle} onClick={onToggle} type="button">
+          <span aria-hidden className={styles.chevron}>
+            <IconChevronRight />
+          </span>
+          {lead}
+          <span className={styles.label}>{label}</span>
+          <span className={styles.count}>
+            {count}
+            {note ? ` · ${note}` : ""}
+          </span>
+        </button>
+        {actions && <span className={styles.actions}>{actions}</span>}
+      </div>
+      {open && <div className={styles.body}>{children}</div>}
+    </section>
   );
 }
 
@@ -145,7 +144,7 @@ export function MissionControl({
   beside: boolean;
   hidden: boolean;
   attention: boolean;
-  onNewChat: () => void;
+  onNewChat: (workstreamId: string | null) => void;
   onOpenWorkstream: (workstreamId: string) => void;
   onSelect: (session: SessionSummary) => void;
   onToggleSidebar: () => void;
@@ -158,31 +157,9 @@ export function MissionControl({
   const isRunning = useIsRunning();
   const { groups, state } = useWorkstreamGroups(sessions);
   const now = useNow(true, 60_000);
-  const [recentOpen, setRecentOpen] = useState(true);
-  const workstreamOf = useMemo(() => {
-    const map = new Map<string, Workstream>();
-    for (const group of groups) {
-      for (const session of group.sessions) map.set(session.sessionId, group.workstream);
-    }
-    return map;
-  }, [groups]);
-  const recentGroups = useMemo(
-    () =>
-      groups
-        .map((group) => ({
-          sessions: group.sessions.filter(
-            (session) =>
-              now - session.lastModified <= RECENT_MS &&
-              statusOf(session, state, isRunning) !== "waiting" &&
-              statusOf(session, state, isRunning) !== "running",
-          ),
-          workstream: group.workstream,
-        }))
-        .filter((group) => group.sessions.length > 0)
-        .sort((a, b) => b.sessions[0].lastModified - a.sessions[0].lastModified),
-    [groups, isRunning, now, state],
-  );
-  const recentCount = recentGroups.reduce((sum, group) => sum + group.sessions.length, 0);
+  const [query, setQuery] = useState("");
+  const [only, setOnly] = useState<Section | null>(null);
+  const saved = useMemo(() => new Set(state.prefs.missionOpen), [state.prefs.missionOpen]);
 
   const waiting = sessions.filter((session) => session.waiting);
   const running = sessions
@@ -191,14 +168,150 @@ export function MissionControl({
   const fed = new Set(
     hidden ? [] : running.slice(0, MAX_AGENT_FEEDS).map((session) => session.sessionId),
   );
-  const activeGroups = groups.filter((group) => group.running + group.waiting > 0);
-  const activeCount = waiting.length + running.length;
+  const runningGroups: Group[] = groups
+    .map((group) => ({
+      sessions: running.filter((session) => group.sessions.includes(session)),
+      workstream: group.workstream,
+    }))
+    .filter((group) => group.sessions.length > 0);
+  const recentGroups: Group[] = groups
+    .map((group) => ({
+      sessions: group.sessions.filter(
+        (session) =>
+          now - session.lastModified <= RECENT_MS &&
+          statusOf(session, state, isRunning) !== "waiting" &&
+          statusOf(session, state, isRunning) !== "running",
+      ),
+      workstream: group.workstream,
+    }))
+    .filter((group) => group.sessions.length > 0)
+    .sort((a, b) => b.sessions[0].lastModified - a.sessions[0].lastModified);
+  const workstreamOf = new Map<string, Workstream>();
+  for (const group of groups) {
+    for (const session of group.sessions) workstreamOf.set(session.sessionId, group.workstream);
+  }
+  const totals: Record<Section, number> = {
+    recent: recentGroups.reduce((sum, group) => sum + group.sessions.length, 0),
+    running: running.length,
+    waiting: waiting.length,
+  };
+
+  const needle = query.trim().toLowerCase();
+  const filtering = needle !== "" || only !== null;
+  const matches = (session: SessionSummary, workstream: Workstream | undefined) =>
+    !needle ||
+    `${session.title} ${session.project} ${workstream?.name ?? ""}`.toLowerCase().includes(needle);
+  const narrow = (list: Group[]) =>
+    list
+      .map((group) => ({
+        ...group,
+        sessions: group.sessions.filter((session) => matches(session, group.workstream)),
+      }))
+      .filter((group) => group.sessions.length > 0);
+  const shown = {
+    recent: only && only !== "recent" ? [] : narrow(recentGroups),
+    running: only && only !== "running" ? [] : narrow(runningGroups),
+    waiting:
+      only && only !== "waiting"
+        ? []
+        : waiting.filter((session) => matches(session, workstreamOf.get(session.sessionId))),
+  };
+
+  const isOpen = (key: string) => filtering || saved.has(key);
+  const groupKeys = (section: Section, list: Group[]) =>
+    list.map((group) => `${section}:${group.workstream.id}`);
+  const valid = new Set<string>([
+    ...SECTIONS,
+    ...groups.flatMap((group) => [
+      `running:${group.workstream.id}`,
+      `recent:${group.workstream.id}`,
+    ]),
+  ]);
+  const save = (keys: string[]) =>
+    void dispatch({ op: "prefs", prefs: { missionOpen: keys.filter((key) => valid.has(key)) } });
+  const toggle = (key: string) => {
+    if (filtering) return;
+    const current = currentShared().prefs.missionOpen;
+    save(current.includes(key) ? current.filter((k) => k !== key) : [...current, key]);
+  };
+  const expandAll = () =>
+    save([
+      ...SECTIONS,
+      ...groupKeys("running", runningGroups),
+      ...groupKeys("recent", recentGroups),
+    ]);
+
+  const row = (session: SessionSummary, status: Section, meta: string) => (
+    <Row
+      feed={status === "running" && fed.has(session.sessionId)}
+      key={session.sessionId}
+      meta={meta}
+      onSelect={onSelect}
+      selected={session.sessionId === selectedId}
+      session={session}
+      status={status}
+    />
+  );
+  const workstreamGroups = (section: Section, list: Group[]) =>
+    list.map((group) => {
+      const { workstream } = group;
+      const key = `${section}:${workstream.id}`;
+      return (
+        <Disclosure
+          actions={
+            <>
+              <button
+                aria-label={`Open the ${workstream.name} board`}
+                className={styles.action}
+                onClick={() => onOpenWorkstream(workstream.id)}
+                type="button"
+              >
+                <IconViewKanban />
+                Board
+              </button>
+              <button
+                aria-label={`New chat in ${workstream.name}`}
+                className={styles.action}
+                onClick={() => onNewChat(workstream.id === GENERAL_ID ? null : workstream.id)}
+                type="button"
+              >
+                <IconPlus />
+                Chat
+              </button>
+            </>
+          }
+          count={group.sessions.length}
+          key={key}
+          label={workstream.name}
+          lead={
+            <span aria-hidden className={styles.swatch} style={{ background: workstream.color }} />
+          }
+          nested
+          onToggle={() => toggle(key)}
+          open={isOpen(key)}
+        >
+          {group.sessions.map((session) =>
+            row(session, section, relativeStamp(session.lastModified)),
+          )}
+        </Disclosure>
+      );
+    });
+  const count = (list: Group[]) => list.reduce((sum, group) => sum + group.sessions.length, 0);
+  const anything = totals.waiting + totals.running + totals.recent > 0;
+  const nothingMatches =
+    filtering && shown.waiting.length + shown.running.length + shown.recent.length === 0;
+  const lead = (dot: string) => <span aria-hidden className={`${styles.dot} ${dot}`} />;
+  const chips: Array<{ label: string; section: Section; tone: string }> = [
+    { label: "need you", section: "waiting", tone: styles.chipWarn },
+    { label: "running", section: "running", tone: styles.chipRun },
+    { label: "recent idle", section: "recent", tone: "" },
+  ];
 
   return (
     <section className={`${styles.root} ${beside ? styles.beside : ""}`}>
       <ViewHeader
         actions={
-          <Button onClick={onNewChat} startIcon={<IconPlus />} variant="contained">
+          <Button onClick={() => onNewChat(null)} startIcon={<IconPlus />} variant="contained">
             New chat
           </Button>
         }
@@ -224,122 +337,102 @@ export function MissionControl({
             </span>
           </div>
         )}
-        <div className={styles.kpis}>
-          <div className={`${styles.kpi} ${styles.kpiWarn}`}>
-            <span className={styles.kpiValue}>{waiting.length}</span>
-            <span className={styles.kpiLabel}>need your answer</span>
-          </div>
-          <div className={`${styles.kpi} ${styles.kpiRun}`}>
-            <span className={styles.kpiValue}>{running.length}</span>
-            <span className={styles.kpiLabel}>chats running</span>
-          </div>
-          <div className={styles.kpi}>
-            <span className={styles.kpiValue}>{activeGroups.length}</span>
-            <span className={styles.kpiLabel}>workstreams active</span>
-          </div>
-        </div>
-
-        {activeCount === 0 && recentCount === 0 && (
-          <p className={styles.empty}>
-            Nothing is running and nothing is waiting on you. Start a chat, or open a workstream
-            from the sidebar.
-          </p>
-        )}
-
-        {(activeCount > 0 || recentCount > 0) && (
-          <section aria-label="Active chats" className={`${styles.zone} ${styles.zoneActive}`}>
-            <div className={styles.zoneHead}>
-              <span
-                aria-hidden
-                className={`${styles.zoneDot} ${activeCount > 0 ? styles.dotRun : styles.dotIdle}`}
-              />
-              <h2 className={styles.zoneTitle}>Active</h2>
-              <span className={styles.zoneSub}>Running or waiting on you · {activeCount}</span>
-            </div>
-            {activeCount === 0 && <p className={styles.zoneEmpty}>Nothing is running right now.</p>}
-            {waiting.length > 0 && (
-              <section className={styles.group}>
-                <h2 className={styles.groupHead}>Needs you</h2>
-                {waiting.map((session) => (
-                  <Row
-                    feed={false}
-                    key={session.sessionId}
-                    onSelect={onSelect}
-                    selected={session.sessionId === selectedId}
-                    session={session}
-                    workstream={workstreamOf.get(session.sessionId) as Workstream}
+        <div className={styles.layout}>
+          <div className={styles.list}>
+            {!anything ? (
+              <p className={styles.empty}>
+                Nothing is running and nothing is waiting on you. Start a chat, or open a workstream
+                from the sidebar.
+              </p>
+            ) : (
+              <>
+                <div className={styles.toolbar}>
+                  <input
+                    aria-label="Filter chats"
+                    className={styles.filter}
+                    onChange={(event) => setQuery(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Escape") setQuery("");
+                    }}
+                    placeholder="Filter chats, workstreams, projects"
+                    type="search"
+                    value={query}
                   />
-                ))}
-              </section>
+                  <span className={styles.chips}>
+                    {chips.map((chip) => (
+                      <button
+                        aria-pressed={only === chip.section}
+                        className={`${styles.chip} ${chip.tone}`}
+                        key={chip.section}
+                        onClick={() => setOnly(only === chip.section ? null : chip.section)}
+                        type="button"
+                      >
+                        <span className={styles.chipValue}>{totals[chip.section]}</span>
+                        {chip.label}
+                      </button>
+                    ))}
+                  </span>
+                  {!filtering && (
+                    <span className={styles.bulk}>
+                      <button className={styles.textButton} onClick={expandAll} type="button">
+                        Expand all
+                      </button>
+                      <button className={styles.textButton} onClick={() => save([])} type="button">
+                        Collapse all
+                      </button>
+                    </span>
+                  )}
+                </div>
+
+                {nothingMatches && <p className={styles.empty}>No chats match.</p>}
+
+                {shown.waiting.length > 0 && (
+                  <Disclosure
+                    count={shown.waiting.length}
+                    label="Needs you"
+                    lead={lead(styles.dotWait)}
+                    onToggle={() => toggle("waiting")}
+                    open={isOpen("waiting")}
+                  >
+                    {shown.waiting.map((session) =>
+                      row(
+                        session,
+                        "waiting",
+                        `${workstreamOf.get(session.sessionId)?.name ?? ""} · ${relativeStamp(session.lastModified)}`,
+                      ),
+                    )}
+                  </Disclosure>
+                )}
+
+                {shown.running.length > 0 && (
+                  <Disclosure
+                    count={count(shown.running)}
+                    label="Running"
+                    lead={lead(styles.dotRun)}
+                    onToggle={() => toggle("running")}
+                    open={isOpen("running")}
+                  >
+                    {workstreamGroups("running", shown.running)}
+                  </Disclosure>
+                )}
+
+                {shown.recent.length > 0 && (
+                  <Disclosure
+                    count={count(shown.recent)}
+                    label="Recent · idle"
+                    lead={lead(styles.dotIdle)}
+                    note="last 2 days"
+                    onToggle={() => toggle("recent")}
+                    open={isOpen("recent")}
+                  >
+                    {workstreamGroups("recent", shown.recent)}
+                  </Disclosure>
+                )}
+              </>
             )}
-
-            {groups.map((group) => {
-              const list = running.filter(
-                (session) => workstreamOf.get(session.sessionId) === group.workstream,
-              );
-              if (list.length === 0) return null;
-              return (
-                <section className={styles.group} key={group.workstream.id}>
-                  <GroupHead
-                    onOpen={() => onOpenWorkstream(group.workstream.id)}
-                    workstream={group.workstream}
-                  />
-                  {list.map((session) => (
-                    <Row
-                      feed={fed.has(session.sessionId)}
-                      key={session.sessionId}
-                      onSelect={onSelect}
-                      selected={session.sessionId === selectedId}
-                      session={session}
-                      workstream={group.workstream}
-                    />
-                  ))}
-                </section>
-              );
-            })}
-          </section>
-        )}
-
-        {recentCount > 0 && (
-          <section aria-label="Recent idle chats" className={`${styles.zone} ${styles.zoneRecent}`}>
-            <div className={styles.zoneHead}>
-              <span aria-hidden className={`${styles.zoneDot} ${styles.dotIdle}`} />
-              <h2 className={styles.zoneTitle}>Recent · idle</h2>
-              <span className={styles.zoneSub}>
-                Nothing running, touched in the last 2 days · {recentCount}
-              </span>
-              <button
-                aria-expanded={recentOpen}
-                className={styles.zoneToggle}
-                onClick={() => setRecentOpen((open) => !open)}
-                type="button"
-              >
-                {recentOpen ? "Hide" : "Show"}
-              </button>
-            </div>
-            {recentOpen &&
-              recentGroups.map((group) => (
-                <section className={styles.group} key={group.workstream.id}>
-                  <GroupHead
-                    count={group.sessions.length}
-                    onOpen={() => onOpenWorkstream(group.workstream.id)}
-                    workstream={group.workstream}
-                  />
-                  {group.sessions.map((session) => (
-                    <Row
-                      feed={false}
-                      key={session.sessionId}
-                      onSelect={onSelect}
-                      selected={session.sessionId === selectedId}
-                      recent={state.done.includes(session.sessionId) ? "done" : "idle"}
-                      session={session}
-                      workstream={group.workstream}
-                    />
-                  ))}
-                </section>
-              ))}
-          </section>
-        )}
+          </div>
+          {anything && !beside && <p className={styles.hint}>Pick a chat to open it here</p>}
+        </div>
       </div>
     </section>
   );

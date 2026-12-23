@@ -355,6 +355,7 @@ export type Prefs = {
   theme: ThemeMode;
   notify: boolean;
   agentRail: number;
+  missionOpen: string[];
 };
 
 export type SharedState = {
