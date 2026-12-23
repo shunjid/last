@@ -431,7 +431,6 @@ export function MissionControl({
               </>
             )}
           </div>
-          {anything && !beside && <p className={styles.hint}>Pick a chat to open it here</p>}
         </div>
       </div>
     </section>
