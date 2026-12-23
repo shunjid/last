@@ -2,11 +2,12 @@ import "server-only";
 
 import type { SettingSource } from "@anthropic-ai/claude-agent-sdk";
 
-const VALID: SettingSource[] = ["user", "project", "local"];
-const DEFAULT_SOURCES: SettingSource[] = [];
+import { isTrustedCwd } from "@/server/folders";
 
-function parse(raw: string | undefined): SettingSource[] {
-  if (raw === undefined) return DEFAULT_SOURCES;
+const VALID: SettingSource[] = ["user", "project", "local"];
+
+function parse(raw: string | undefined): SettingSource[] | null {
+  if (raw === undefined) return null;
   const trimmed = raw.trim();
   const sources = trimmed
     .split(",")
@@ -21,4 +22,11 @@ function parse(raw: string | undefined): SettingSource[] {
   return sources;
 }
 
-export const settingSources: SettingSource[] = parse(process.env.LAST_SETTING_SOURCES);
+const override = parse(process.env.LAST_SETTING_SOURCES);
+
+export const settingSources: SettingSource[] = override ?? [];
+
+export async function settingSourcesFor(cwd: string): Promise<SettingSource[]> {
+  if (override) return [...override];
+  return (await isTrustedCwd(cwd)) ? [...VALID] : ["user"];
+}
