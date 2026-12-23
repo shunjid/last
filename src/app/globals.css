@@ -1,6 +1,6 @@
 :root {
-  --last-font-sans: var(--font-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
-  --last-font-mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --last-font-sans: var(--font-sans);
+  --last-font-mono: var(--font-mono);
 
   --last-bg-page: var(--mui-palette-background-default);
   --last-bg-paper: var(--mui-palette-background-paper);
