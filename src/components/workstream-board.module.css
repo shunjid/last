@@ -14,34 +14,42 @@
   grid-template-columns: minmax(0, 1fr) 320px;
 }
 
+/* Kanban layout: the four columns always sit in one row and each column
+   scrolls its own cards, so headers never leave the screen. When the
+   board is too narrow for four columns it scrolls sideways instead of
+   wrapping into rows. */
 .board {
   min-height: 0;
-  overflow: auto;
+  overflow-x: auto;
+  overflow-y: hidden;
   display: grid;
-  grid-template-columns: repeat(4, minmax(180px, 1fr));
+  grid-template-columns: repeat(4, minmax(220px, 1fr));
+  grid-template-rows: minmax(0, 1fr);
   gap: 12px;
-  align-content: start;
   padding: 16px;
 }
 
 .column {
   min-width: 0;
-  min-height: 160px;
-  padding: 12px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* No top padding: a sticky child pins below its scroller's padding, so
+     the header carries the top spacing itself. */
+  padding: 0 12px 12px;
   border-radius: var(--last-radius-lg);
   background: var(--last-surface-low);
 }
 
 .columnHead {
-  /* Stays pinned to the top of whichever ancestor scrolls (.board on
-     desktop, .body in stacked layouts) while the cards slide under it. */
+  /* Pinned to the top of the column's own scroll area. */
   position: sticky;
   top: 0;
   z-index: 1;
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: -12px -12px 2px;
+  margin: 0 -12px 2px;
   padding: 12px 12px 8px;
   border-radius: var(--last-radius-lg) var(--last-radius-lg) 0 0;
   background: var(--last-surface-low);
@@ -337,20 +345,16 @@
   display: none;
 }
 
-@media (max-width: 1200px) {
-  .board {
-    grid-template-columns: repeat(2, minmax(180px, 1fr));
-  }
-}
-
 @media (max-width: 900px) {
   .body {
     grid-template-columns: minmax(0, 1fr);
     overflow-y: auto;
   }
 
+  /* Notes stack below the board here, so give the board its own height
+     and keep the per-column scrolling. */
   .board {
-    overflow: visible;
+    height: 70dvh;
   }
 
   .side {
@@ -386,13 +390,18 @@
     display: inline-flex;
   }
 
+  /* Phone: columns stack as sections down the page; each header sticks
+     while its own section is on screen. */
   .board {
+    height: auto;
+    overflow: visible;
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
     padding: 12px;
   }
 
   .column {
-    min-height: 0;
+    overflow: visible;
   }
 
   .side {
