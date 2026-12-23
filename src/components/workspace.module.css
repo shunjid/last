@@ -49,6 +49,10 @@
   animation: slide-in var(--last-duration-md) var(--last-ease-emphasized);
 }
 
+.peek .session:has(aside) {
+  flex-basis: max(66.667%, 760px);
+}
+
 .full .board {
   position: absolute;
   inset: 0;
