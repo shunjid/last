@@ -53,7 +53,7 @@
   flex: none;
   align-items: center;
   gap: 10px;
-  min-height: 56px;
+  min-height: 64px;
   padding: 8px 8px 8px 14px;
   border-bottom: 1px solid var(--last-border-secondary);
 }
