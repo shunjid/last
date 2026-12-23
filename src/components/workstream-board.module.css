@@ -346,8 +346,12 @@
 }
 
 @media (max-width: 900px) {
+  /* .body scrolls here, so its rows must size to their content; otherwise
+     the board is squeezed to the viewport and cards spill out of their
+     columns. */
   .body {
     grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: max-content;
     overflow-y: auto;
   }
 
