@@ -72,8 +72,8 @@ declare module "@mui/material/styles" {
   }
 }
 
-const sans = "var(--font-sans), system-ui, -apple-system, Segoe UI, sans-serif";
-const mono = "var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace";
+const sans = "var(--font-sans)";
+const mono = "var(--font-mono)";
 
 const emerald = {
   50: "#ecfdf5",
