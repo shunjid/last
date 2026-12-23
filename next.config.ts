@@ -43,6 +43,15 @@ const nextConfig: NextConfig = {
     optimizePackageImports: ["@mui/material", "@mui/icons-material"],
   },
 
+  turbopack: {
+    ignoreIssue: [
+      {
+        description: /'highlight' is not recognized as a valid pseudo-element/,
+        path: "**/src/app/globals.css",
+      },
+    ],
+  },
+
   images: {
     unoptimized: true,
     dangerouslyAllowSVG: false,
