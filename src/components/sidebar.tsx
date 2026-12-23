@@ -54,6 +54,7 @@ const NEW_CHAT_SX = {
 
 const DRAG_TYPE = "application/x-last-session";
 const WORKSTREAM_PREVIEW = 5;
+const RECENT_LIMIT = 8;
 
 export type SidebarView =
   { kind: "chat" } | { kind: "mission" } | { kind: "workstream"; id: string };
@@ -120,6 +121,11 @@ export function Sidebar({
     const byId = new Map(sessions.map((session) => [session.sessionId, session]));
     return pins.flatMap((id) => byId.get(id) ?? []);
   }, [pins, sessions]);
+
+  const recent = useMemo(
+    () => [...sessions].sort((a, b) => b.lastModified - a.lastModified).slice(0, RECENT_LIMIT),
+    [sessions],
+  );
 
   const workstreamOf = useMemo(
     () => new Map(state.workstreams.map((workstream) => [workstream.id, workstream])),
@@ -450,6 +456,15 @@ export function Sidebar({
               </button>
             ))}
         </div>
+
+        {recent.length > 0 && (
+          <div className={styles.section}>
+            <div className={styles.projectsHead}>
+              <span className={styles.projectsLabel}>Recent sessions</span>
+            </div>
+            {recent.map((session) => renderItem(session, true))}
+          </div>
+        )}
       </div>
 
       <div className={styles.foot}>
