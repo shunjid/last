@@ -8,6 +8,29 @@ import type { SessionSummary, SharedState, Workstream } from "@/lib/types";
 import { useLocalRuns } from "./activity";
 import { currentShared, dispatch, useSharedState } from "./shared-state";
 
+export const GENERAL_ID = "general";
+
+const GENERAL: Workstream = {
+  archived: false,
+  color: "#8a9a93",
+  createdAt: 0,
+  id: GENERAL_ID,
+  name: "General",
+  notes: "",
+};
+
+export function generalWorkstream(): Workstream {
+  return GENERAL;
+}
+
+export function isGeneral(id: string | null | undefined): boolean {
+  return id === GENERAL_ID;
+}
+
+export function realWorkstreamId(id: string | null | undefined): string | null {
+  return id && id !== GENERAL_ID ? id : null;
+}
+
 export type SessionStatus = "waiting" | "running" | "idle" | "done";
 
 export type WorkstreamGroup = {
@@ -39,7 +62,7 @@ export function createWorkstream(name: string, color?: string, sessionId?: strin
 }
 
 export function assignSession(sessionId: string, workstreamId: string | null) {
-  void dispatch({ op: "assign", sessionId, workstreamId });
+  void dispatch({ op: "assign", sessionId, workstreamId: realWorkstreamId(workstreamId) });
 }
 
 export function setSessionDone(sessionId: string, done: boolean) {
@@ -82,7 +105,7 @@ export function useWorkstreamGroups(sessions: SessionSummary[]) {
   return useMemo(() => {
     const known = new Map(state.workstreams.map((workstream) => [workstream.id, workstream]));
     const byWorkstream = new Map<string, SessionSummary[]>();
-    const loose: SessionSummary[] = [];
+    const general: SessionSummary[] = [];
     for (const session of sessions) {
       const id = state.assignments[session.sessionId];
       if (id && known.has(id)) {
@@ -90,19 +113,25 @@ export function useWorkstreamGroups(sessions: SessionSummary[]) {
         list.push(session);
         byWorkstream.set(id, list);
       } else {
-        loose.push(session);
+        general.push(session);
       }
     }
     const recent = (a: SessionSummary, b: SessionSummary) => b.lastModified - a.lastModified;
-    const groups: WorkstreamGroup[] = state.workstreams.map((workstream) => {
-      const list = (byWorkstream.get(workstream.id) ?? []).sort(recent);
+    const build = (workstream: Workstream, list: SessionSummary[]): WorkstreamGroup => {
+      const sorted = [...list].sort(recent);
       return {
-        running: list.filter((session) => !session.waiting && running(session)).length,
-        sessions: list,
-        waiting: list.filter((session) => session.waiting).length,
+        running: sorted.filter((session) => !session.waiting && running(session)).length,
+        sessions: sorted,
+        waiting: sorted.filter((session) => session.waiting).length,
         workstream,
       };
-    });
-    return { groups, loose: loose.sort(recent), state };
+    };
+    const groups: WorkstreamGroup[] = [
+      ...state.workstreams.map((workstream) =>
+        build(workstream, byWorkstream.get(workstream.id) ?? []),
+      ),
+      build(GENERAL, general),
+    ];
+    return { groups, state };
   }, [running, sessions, state]);
 }

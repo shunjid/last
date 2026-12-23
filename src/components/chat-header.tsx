@@ -13,13 +13,17 @@ import { useBackClose } from "@/client/back";
 import { usePins } from "@/client/pins";
 import { useSharedState } from "@/client/shared-state";
 import { assignSession } from "@/client/workstreams";
-import { PHONE_QUERY, useMediaQuery } from "@/client/use-media-query";
+import { COMPACT_QUERY, PHONE_QUERY, useMediaQuery } from "@/client/use-media-query";
 import { basename, homeRelative, tokens, truncateMiddle } from "@/lib/format";
 import type { ResultStats } from "@/lib/types";
 
 import { ChatHeaderSheet } from "./chat-header-sheet";
 import styles from "./chat-header.module.css";
 import {
+  IconArrowBack,
+  IconCloseFullscreen,
+  IconOpenInFull,
+  IconXmark,
   IconCards,
   IconCheck,
   IconCodeBranch,
@@ -64,6 +68,16 @@ function ContextMeter({ stats }: { stats: ResultStats | null }) {
   );
 }
 
+export type ChatNav =
+  | { kind: "drawer"; onClose: () => void; onExpand: () => void }
+  | {
+      color: string | null;
+      kind: "full";
+      label: string;
+      onBack: () => void;
+      onCollapse?: () => void;
+    };
+
 export function ChatHeader({
   attention,
   branch,
@@ -73,6 +87,7 @@ export function ChatHeader({
   cwd,
   draftWorkstreamId,
   home,
+  nav,
   onDraftWorkstream,
   onOpenAgents,
   onOpenFind,
@@ -93,6 +108,7 @@ export function ChatHeader({
   cwd: string | null;
   draftWorkstreamId: string | null;
   home: string;
+  nav?: ChatNav;
   onDraftWorkstream: (workstreamId: string | null) => void;
   onOpenAgents?: () => void;
   onOpenFind?: () => void;
@@ -116,6 +132,7 @@ export function ChatHeader({
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const menuOpen = menuAnchor !== null;
   const phone = useMediaQuery(PHONE_QUERY);
+  const compact = useMediaQuery(COMPACT_QUERY);
   const [sheetOpen, setSheetOpen] = useState(false);
   const sheetShown = phone && sheetOpen;
   const { mode, setMode } = useColorScheme();
@@ -142,23 +159,60 @@ export function ChatHeader({
   }
 
   return (
-    <header className={`${styles.root} ${sidebarHidden ? styles.edge : ""}`}>
-      <Tooltip
-        title={
-          attention ? "Show the sidebar (⌘B). A session needs your answer" : "Show the sidebar (⌘B)"
-        }
-      >
-        <IconButton
-          aria-label={
-            attention ? "Show the sidebar. A session needs your answer" : "Show the sidebar"
-          }
-          className={`${styles.tap} ${sidebarHidden ? "" : styles.drawerOnly}`}
-          onClick={onToggleSidebar}
-        >
-          <IconSidebar />
-          {attention && <span aria-hidden className={styles.attention} />}
-        </IconButton>
-      </Tooltip>
+    <header
+      className={`${styles.root} ${sidebarHidden ? styles.edge : ""} ${nav?.kind === "drawer" ? styles.inDrawer : ""}`}
+    >
+      {nav?.kind === "full" && compact ? (
+        <Tooltip title={`Back to ${nav.label}`}>
+          <IconButton
+            aria-label={
+              attention
+                ? `Back to ${nav.label}. A session needs your answer`
+                : `Back to ${nav.label}`
+            }
+            className={styles.tap}
+            onClick={nav.onBack}
+          >
+            <IconArrowBack />
+            {attention && <span aria-hidden className={styles.attention} />}
+          </IconButton>
+        </Tooltip>
+      ) : (
+        nav?.kind !== "drawer" && (
+          <Tooltip
+            title={
+              attention
+                ? "Show the sidebar (⌘B). A session needs your answer"
+                : "Show the sidebar (⌘B)"
+            }
+          >
+            <IconButton
+              aria-label={
+                attention ? "Show the sidebar. A session needs your answer" : "Show the sidebar"
+              }
+              className={`${styles.tap} ${sidebarHidden ? "" : styles.drawerOnly}`}
+              onClick={onToggleSidebar}
+            >
+              <IconSidebar />
+              {attention && <span aria-hidden className={styles.attention} />}
+            </IconButton>
+          </Tooltip>
+        )
+      )}
+      {nav?.kind === "full" && !compact && (
+        <button className={styles.back} onClick={nav.onBack} type="button">
+          <IconArrowBack />
+          Back to
+          {nav.color && (
+            <span
+              aria-hidden
+              className={styles.workstreamSwatch}
+              style={{ background: nav.color }}
+            />
+          )}
+          <span className={styles.backLabel}>{nav.label}</span>
+        </button>
+      )}
 
       <div className={styles.identity}>
         {phone ? (
@@ -313,6 +367,31 @@ export function ChatHeader({
             <IconMore />
           </IconButton>
         </Tooltip>
+        {nav?.kind === "drawer" && (
+          <>
+            <Tooltip title="Open in full">
+              <IconButton aria-label="Open in full" className={styles.tap} onClick={nav.onExpand}>
+                <IconOpenInFull fontSize="small" />
+              </IconButton>
+            </Tooltip>
+            <Tooltip title="Close">
+              <IconButton aria-label="Close" className={styles.tap} onClick={nav.onClose}>
+                <IconXmark />
+              </IconButton>
+            </Tooltip>
+          </>
+        )}
+        {nav?.kind === "full" && nav.onCollapse && (
+          <Tooltip title="Show beside the board">
+            <IconButton
+              aria-label="Show beside the board"
+              className={styles.tap}
+              onClick={nav.onCollapse}
+            >
+              <IconCloseFullscreen fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        )}
       </div>
 
       <WorkstreamMenu

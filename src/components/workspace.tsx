@@ -11,6 +11,7 @@ import { useModels } from "@/client/use-models";
 import { useNotify } from "@/client/use-notify";
 import { useSessionList, type SessionListPush } from "@/client/use-session-list";
 import { useSharedState } from "@/client/shared-state";
+import { generalWorkstream, isGeneral } from "@/client/workstreams";
 import {
   DEFAULT_MODE,
   type FolderChoice,
@@ -19,13 +20,15 @@ import {
   type SessionSummary,
 } from "@/lib/types";
 
-import { ChatPane } from "./chat-pane";
+import { ChatPane, type ChatNav } from "./chat-pane";
 import { CommandPalette } from "./command-palette";
 import { FolderPicker } from "./folder-picker";
 import { MissionControl } from "./mission-control";
 import { Sidebar, type SidebarView } from "./sidebar";
 import { WorkstreamBoard } from "./workstream-board";
 import styles from "./workspace.module.css";
+
+type BoardView = Exclude<SidebarView, { kind: "chat" }>;
 
 type Pane = { cwd: string; draftId: string; sessionId: string | null; workstreamId: string | null };
 
@@ -100,6 +103,8 @@ export function Workspace({
       ? { kind: "chat" }
       : { kind: "mission" },
   );
+  const [returnTo, setReturnTo] = useState<BoardView | null>(null);
+  const [peek, setPeek] = useState(false);
   const [mode, setMode] = useState<PermissionMode>(DEFAULT_MODE);
   const models = useModels();
   const compact = useMediaQuery(COMPACT_QUERY);
@@ -107,6 +112,17 @@ export function Workspace({
   const onSessionCreated = useCallback((sessionId: string) => setCreatedId(sessionId), []);
 
   useBackClose(compact && drawerOpen, () => setDrawerOpen(false));
+
+  const board: BoardView | null = view.kind === "chat" ? returnTo : view;
+  const peeking = view.kind === "chat" && returnTo !== null && peek && !compact;
+
+  const backToBoard = useCallback(() => {
+    if (returnTo) setView(returnTo);
+    setReturnTo(null);
+    setPeek(false);
+  }, [returnTo]);
+
+  useBackClose(view.kind === "chat" && returnTo !== null, backToBoard);
 
   useSessionList(setPushed);
 
@@ -119,7 +135,7 @@ export function Workspace({
   const activeSessionId = pane.sessionId ?? createdId;
 
   useEffect(() => {
-    if (view.kind !== "chat") {
+    if (view.kind !== "chat" || peeking) {
       replaceUrl("/");
     } else if (activeSessionId) {
       replaceUrl(`/sessions/${encodeURIComponent(activeSessionId)}`);
@@ -128,7 +144,7 @@ export function Workspace({
       if (pane.workstreamId) query.set("workstream", pane.workstreamId);
       replaceUrl(`/?${query.toString()}`);
     }
-  }, [activeSessionId, pane.cwd, pane.workstreamId, view.kind]);
+  }, [activeSessionId, pane.cwd, pane.workstreamId, peeking, view.kind]);
 
   const target = useMemo<ChatTarget>(
     () => ({
@@ -150,7 +166,7 @@ export function Workspace({
     [activeSessionId, liveSessions],
   );
 
-  const openSession = useCallback((session: SessionSummary) => {
+  const showSession = useCallback((session: SessionSummary) => {
     setCreatedId(null);
     setPane(newPane(session.cwd ?? session.project, session.sessionId));
     setPaneKey((value) => value + 1);
@@ -158,10 +174,50 @@ export function Workspace({
     setDrawerOpen(false);
   }, []);
 
+  const openSession = useCallback(
+    (session: SessionSummary) => {
+      setReturnTo(null);
+      setPeek(false);
+      showSession(session);
+    },
+    [showSession],
+  );
+
+  const openFromBoard = useCallback(
+    (session: SessionSummary) => {
+      if (board) setReturnTo(board);
+      setPeek(true);
+      showSession(session);
+    },
+    [board, showSession],
+  );
+
   const openView = useCallback((next: SidebarView) => {
+    setReturnTo(null);
+    setPeek(false);
     setView(next);
     setDrawerOpen(false);
   }, []);
+
+  const nav = useMemo<ChatNav | undefined>(() => {
+    if (view.kind !== "chat" || !returnTo) return undefined;
+    if (peeking) {
+      return { kind: "drawer", onClose: backToBoard, onExpand: () => setPeek(false) };
+    }
+    const workstream =
+      returnTo.kind !== "workstream"
+        ? undefined
+        : isGeneral(returnTo.id)
+          ? generalWorkstream()
+          : shared.workstreams.find((item) => item.id === returnTo.id);
+    return {
+      color: workstream?.color ?? null,
+      kind: "full",
+      label: returnTo.kind === "mission" ? "Mission control" : (workstream?.name ?? "Board"),
+      onBack: backToBoard,
+      onCollapse: compact ? undefined : () => setPeek(true),
+    };
+  }, [backToBoard, compact, peeking, returnTo, shared.workstreams, view.kind]);
 
   const openSessionId = useCallback(
     (sessionId: string) => {
@@ -174,6 +230,8 @@ export function Workspace({
   const notify = useNotify(liveSessions, activeSessionId, openSessionId);
 
   const newChatIn = useCallback((cwd: string, workstreamId: string | null = null) => {
+    setReturnTo(null);
+    setPeek(false);
     setCreatedId(null);
     setPane(newPane(cwd, null, workstreamId));
     setPaneKey((value) => value + 1);
@@ -259,8 +317,8 @@ export function Workspace({
 
       <div className={styles.rail}>
         <Sidebar
-          activeSessionId={view.kind === "chat" ? activeSessionId : null}
-          activeView={view}
+          activeSessionId={view.kind === "chat" && !peeking ? activeSessionId : null}
+          activeView={peeking && returnTo ? returnTo : view}
           loadError={loadError}
           notify={notify}
           onBrowseProjects={() => {
@@ -280,50 +338,64 @@ export function Workspace({
         />
       </div>
 
-      {view.kind === "mission" && (
-        <MissionControl
-          attention={attention}
-          onNewChat={() => newChat(null)}
-          onOpenWorkstream={(id) => openView({ id, kind: "workstream" })}
-          onSelect={openSession}
-          onToggleSidebar={() => setRailOpen(true)}
-          sessions={liveSessions}
-          sidebarHidden={railHidden}
-        />
-      )}
+      <div
+        className={`${styles.content} ${view.kind === "chat" && board ? (peeking ? styles.peek : styles.full) : ""}`}
+      >
+        {board && (
+          <div className={styles.board} inert={view.kind === "chat" && !peeking}>
+            {board.kind === "mission" ? (
+              <MissionControl
+                attention={attention}
+                beside={peeking}
+                hidden={view.kind === "chat" && !peeking}
+                onNewChat={() => newChat(null)}
+                onOpenWorkstream={(id) => openView({ id, kind: "workstream" })}
+                onSelect={openFromBoard}
+                onToggleSidebar={() => setRailOpen(true)}
+                selectedId={peeking ? activeSessionId : null}
+                sessions={liveSessions}
+                sidebarHidden={railHidden}
+              />
+            ) : (
+              <WorkstreamBoard
+                attention={attention}
+                beside={peeking}
+                key={board.id}
+                onClosed={() => openView({ kind: "chat" })}
+                onNewChat={(id) => newChat(id)}
+                onSelect={openFromBoard}
+                onToggleSidebar={() => setRailOpen(true)}
+                selectedId={peeking ? activeSessionId : null}
+                sessions={liveSessions}
+                sidebarHidden={railHidden}
+                workstreamId={board.id}
+              />
+            )}
+          </div>
+        )}
 
-      {view.kind === "workstream" && (
-        <WorkstreamBoard
-          attention={attention}
-          key={view.id}
-          onClosed={() => openView({ kind: "chat" })}
-          onNewChat={(id) => newChat(id)}
-          onSelect={openSession}
-          onToggleSidebar={() => setRailOpen(true)}
-          sessions={liveSessions}
-          sidebarHidden={railHidden}
-          workstreamId={view.id}
-        />
-      )}
-
-      {view.kind === "chat" && (
-        <ChatPane
-          attention={attention}
-          home={home}
-          key={paneKey}
-          mode={mode}
-          models={models}
-          onDraftWorkstream={setDraftWorkstream}
-          onModeChange={setMode}
-          onOpenPalette={() => setPaletteOpen(true)}
-          onReadingChange={setReading}
-          onSessionCreated={onSessionCreated}
-          onToggleSidebar={() => setRailOpen(true)}
-          sidebarHidden={railHidden || reading}
-          summary={summary}
-          target={target}
-        />
-      )}
+        {view.kind === "chat" && (
+          <div className={styles.session}>
+            <ChatPane
+              attention={attention}
+              home={home}
+              key={paneKey}
+              mode={mode}
+              models={models}
+              nav={nav}
+              onDraftWorkstream={setDraftWorkstream}
+              onModeChange={setMode}
+              onOpenPalette={() => setPaletteOpen(true)}
+              onReadingChange={setReading}
+              onSessionCreated={onSessionCreated}
+              onToggleSidebar={() => setRailOpen(true)}
+              sidebarHidden={railHidden || reading}
+              summary={summary}
+              target={target}
+            />
+          </div>
+        )}
+      </div>
 
       {paletteOpen && (
         <CommandPalette

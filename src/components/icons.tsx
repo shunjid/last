@@ -1,3 +1,4 @@
+export { default as IconArrowBack } from "@mui/icons-material/ArrowBack";
 export { default as IconArrowDown } from "@mui/icons-material/ArrowDownward";
 export { default as IconArrowRight } from "@mui/icons-material/ArrowForward";
 export { default as IconArrowUp } from "@mui/icons-material/ArrowUpward";
@@ -11,6 +12,7 @@ export { default as IconChevronDown } from "@mui/icons-material/KeyboardArrowDow
 export { default as IconChevronRight } from "@mui/icons-material/ChevronRight";
 export { default as IconChevronUp } from "@mui/icons-material/KeyboardArrowUp";
 export { default as IconCircleExclamation } from "@mui/icons-material/ErrorOutlineOutlined";
+export { default as IconCloseFullscreen } from "@mui/icons-material/CloseFullscreen";
 export { default as IconCode } from "@mui/icons-material/Code";
 export { default as IconCodeBranch } from "@mui/icons-material/AltRoute";
 export { default as IconCopy } from "@mui/icons-material/ContentCopy";

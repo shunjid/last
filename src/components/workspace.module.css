@@ -19,6 +19,42 @@
   display: none;
 }
 
+.content {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
+.board,
+.session {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+.board > *,
+.session > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.peek .session {
+  flex: 0 0 max(50%, 440px);
+  border-left: 1px solid var(--last-border-default);
+  background: var(--last-bg-page);
+  box-shadow: var(--last-elev-2);
+  animation: slide-in var(--last-duration-md) var(--last-ease-emphasized);
+}
+
+.full .board {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+}
+
 @media (max-width: 900px) {
   .shell,
   .collapsed {
@@ -62,6 +98,17 @@
   .rail {
     width: 100vw;
     box-shadow: none;
+  }
+}
+
+@keyframes slide-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
   }
 }
 

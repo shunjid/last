@@ -10,6 +10,7 @@ import type { Notify } from "@/client/use-notify";
 import {
   assignSession,
   createWorkstream,
+  GENERAL_ID,
   setSessionDone,
   useIsRunning,
   useWorkstreamGroups,
@@ -53,7 +54,6 @@ const NEW_CHAT_SX = {
 
 const DRAG_TYPE = "application/x-last-session";
 const WORKSTREAM_PREVIEW = 5;
-const LOOSE_STEP = 5;
 
 export type SidebarView =
   { kind: "chat" } | { kind: "mission" } | { kind: "workstream"; id: string };
@@ -87,7 +87,7 @@ export function Sidebar({
 }) {
   const { pins, toggle: togglePin } = usePins();
   const isRunning = useIsRunning();
-  const { groups, loose, state } = useWorkstreamGroups(sessions);
+  const { groups, state } = useWorkstreamGroups(sessions);
   const [expanded, setExpanded] = useState<Set<string>>(
     () =>
       new Set(
@@ -97,10 +97,10 @@ export function Sidebar({
               group.waiting + group.running > 0 ||
               group.sessions.some((session) => session.sessionId === activeSessionId),
           )
-          .map((group) => group.workstream.id),
+          .map((group) => group.workstream.id)
+          .concat(GENERAL_ID),
       ),
   );
-  const [looseShown, setLooseShown] = useState(LOOSE_STEP);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const [menuSession, setMenuSession] = useState<SessionSummary | null>(null);
   const [creating, setCreating] = useState(false);
@@ -128,9 +128,6 @@ export function Sidebar({
 
   const visibleGroups = groups.filter((group) => !group.workstream.archived);
   const archivedGroups = groups.filter((group) => group.workstream.archived);
-  const looseOpen = loose.filter(
-    (session) => !pins.includes(session.sessionId) && !state.done.includes(session.sessionId),
-  );
 
   function toggleGroup(id: string) {
     setExpanded((current) => {
@@ -142,7 +139,7 @@ export function Sidebar({
   }
 
   function dropProps(target: string | null) {
-    const key = target ?? "loose";
+    const key = target ?? GENERAL_ID;
     return {
       onDragLeave: () => setDropTarget((current) => (current === key ? null : current)),
       onDragOver: (event: DragEvent) => {
@@ -316,24 +313,27 @@ export function Sidebar({
               + New
             </button>
           </div>
-          {visibleGroups.length === 0 && (
+          {visibleGroups.length === 1 && (
             <p className={styles.hint}>
               Group the chats that belong to one piece of work. Drag a chat here or use its ⋯ menu.
             </p>
           )}
           {visibleGroups.map((group) => {
             const { workstream } = group;
+            const general = workstream.id === GENERAL_ID;
             const open = expanded.has(workstream.id);
             const onBoard = activeView.kind === "workstream" && activeView.id === workstream.id;
             const openSessions = group.sessions.filter(
-              (session) => !state.done.includes(session.sessionId),
+              (session) =>
+                !state.done.includes(session.sessionId) &&
+                !(general && pins.includes(session.sessionId)),
             );
             const preview = openSessions.slice(0, WORKSTREAM_PREVIEW);
             return (
               <div
                 className={`${styles.ws} ${dropTarget === workstream.id ? styles.dropTarget : ""}`}
                 key={workstream.id}
-                {...dropProps(workstream.id)}
+                {...dropProps(general ? null : workstream.id)}
               >
                 <div className={`${styles.wsHead} ${onBoard ? styles.wsHeadOn : ""}`}>
                   <button
@@ -353,6 +353,7 @@ export function Sidebar({
                     <span className={styles.wsName} title={workstream.name}>
                       {workstream.name}
                     </span>
+                    {general && <span className={styles.wsDefault}>default</span>}
                     <span className={styles.wsRoll}>
                       {group.waiting > 0 && (
                         <span className={`${styles.badge} ${styles.badgeWarn}`}>
@@ -375,13 +376,18 @@ export function Sidebar({
                     <button
                       aria-label={`New chat in ${workstream.name}`}
                       className={`${styles.groupBrowse} ${styles.wsQuickNew}`}
-                      onClick={() => onNewChat(workstream.id)}
+                      onClick={() => onNewChat(general ? null : workstream.id)}
                       type="button"
                     >
                       <IconPlus />
                     </button>
                   </Tooltip>
                 </div>
+                {general && sessions.length === 0 && (
+                  <p className={styles.empty}>
+                    No Claude Code sessions found yet. Run claude in a terminal, then reload.
+                  </p>
+                )}
                 {open && (
                   <div className={styles.wsBody}>
                     {preview.map((session) => renderItem(session))}
@@ -397,7 +403,7 @@ export function Sidebar({
                     <div className={styles.wsActions}>
                       <button
                         className={`${styles.wsAction} ${styles.wsActionMain}`}
-                        onClick={() => onNewChat(workstream.id)}
+                        onClick={() => onNewChat(general ? null : workstream.id)}
                         type="button"
                       >
                         <IconPlus />
@@ -443,41 +449,6 @@ export function Sidebar({
                 {group.workstream.name} · {group.sessions.length}
               </button>
             ))}
-        </div>
-
-        <div
-          className={`${styles.ws} ${dropTarget === "loose" ? styles.dropTarget : ""}`}
-          {...dropProps(null)}
-        >
-          <div className={styles.projectsHead}>
-            <span className={styles.projectsLabel}>Other chats</span>
-            <span className={styles.wsCount}>{looseOpen.length}</span>
-          </div>
-          {sessions.length === 0 ? (
-            <p className={styles.empty}>
-              No Claude Code sessions found yet. Run claude in a terminal, then reload.
-            </p>
-          ) : (
-            looseOpen.slice(0, looseShown).map((session) => renderItem(session))
-          )}
-          {looseOpen.length > looseShown && (
-            <button
-              className={styles.wsAll}
-              onClick={() => setLooseShown((count) => count + LOOSE_STEP * 4)}
-              type="button"
-            >
-              {looseOpen.length - looseShown} more
-            </button>
-          )}
-          {looseShown > LOOSE_STEP && looseOpen.length > LOOSE_STEP && (
-            <button
-              className={styles.wsAll}
-              onClick={() => setLooseShown(LOOSE_STEP)}
-              type="button"
-            >
-              Show fewer
-            </button>
-          )}
         </div>
       </div>
 

@@ -12,7 +12,7 @@ import { useMemo, useState } from "react";
 
 import { useBackClose } from "@/client/back";
 import { useSharedState } from "@/client/shared-state";
-import { createWorkstream } from "@/client/workstreams";
+import { createWorkstream, realWorkstreamId } from "@/client/workstreams";
 import { useKeyboardInset } from "@/client/use-keyboard-inset";
 import { COARSE_QUERY, SHEET_QUERY, useMediaQuery } from "@/client/use-media-query";
 import { basename, homeRelative, relativeStamp } from "@/lib/format";
@@ -55,13 +55,13 @@ export function FolderPicker({
 }) {
   const [query, setQuery] = useState("");
   const shared = useSharedState();
-  const [chosen, setChosen] = useState<string | null>(workstreamId);
+  const [chosen, setChosen] = useState<string | null>(realWorkstreamId(workstreamId));
   const [openedFor, setOpenedFor] = useState<string | null | undefined>(undefined);
   const [creating, setCreating] = useState(false);
   const marker = open ? (workstreamId ?? "") : undefined;
   if (marker !== openedFor) {
     setOpenedFor(marker);
-    if (open) setChosen(workstreamId);
+    if (open) setChosen(realWorkstreamId(workstreamId));
   }
   const workstreams = shared.workstreams.filter(
     (workstream) => !workstream.archived || workstream.id === chosen,
@@ -140,7 +140,7 @@ export function FolderPicker({
               role="radio"
               type="button"
             >
-              No workstream
+              General
             </button>
             {workstreams.map((workstream) => (
               <button

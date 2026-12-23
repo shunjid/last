@@ -916,3 +916,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.wsDefault {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: var(--last-radius-full);
+  background: var(--last-surface-high);
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--last-fg-tertiary);
+}

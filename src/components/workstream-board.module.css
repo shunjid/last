@@ -104,6 +104,11 @@
   box-shadow: var(--last-elev-1);
 }
 
+.card.cardOn {
+  border-color: var(--last-border-accent);
+  box-shadow: 0 0 0 2px var(--last-bg-primary-container);
+}
+
 .card:focus-visible {
   outline: 2px solid var(--last-border-focus);
   outline-offset: 1px;
@@ -347,6 +352,23 @@
   }
 }
 
+.beside .body {
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: max-content;
+  overflow-y: auto;
+}
+
+.beside .board {
+  grid-template-columns: repeat(2, minmax(160px, 1fr));
+  overflow: visible;
+}
+
+.beside .side {
+  border-left: 0;
+  border-top: 1px solid var(--last-border-secondary);
+  overflow: visible;
+}
+
 @media (max-width: 640px) {
   .root .wide {
     display: none;
@@ -387,4 +409,27 @@
   .tab {
     min-height: var(--last-tap);
   }
+}
+
+.older {
+  width: 100%;
+  margin-top: 2px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--last-radius-md);
+  background: none;
+  color: var(--last-fg-secondary);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.older:hover {
+  background: var(--last-surface-high);
+  color: var(--last-fg-default);
+}
+
+.older:focus-visible {
+  outline: 2px solid var(--last-border-focus);
+  outline-offset: -2px;
 }
