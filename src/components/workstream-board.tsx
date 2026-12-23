@@ -17,6 +17,7 @@ import { PHONE_QUERY, useMediaQuery } from "@/client/use-media-query";
 import {
   assignSession,
   deleteWorkstream,
+  GENERAL_ID,
   setSessionDone,
   statusOf,
   updateWorkstream,
@@ -24,6 +25,7 @@ import {
   useWorkstreamGroups,
   type SessionStatus,
 } from "@/client/workstreams";
+import { useNow } from "@/client/agents";
 import { relativeStamp, truncateMiddle } from "@/lib/format";
 import type { SessionSummary } from "@/lib/types";
 
@@ -40,6 +42,8 @@ import { WorkstreamDialog } from "./workstream-dialog";
 import { WorkstreamMenu } from "./workstream-menu";
 
 const NOTES_SAVE_MS = 700;
+const RECENT_MS = 14 * 24 * 60 * 60 * 1000;
+const AGED: SessionStatus[] = ["idle", "done"];
 
 const COLUMNS: Array<{ label: string; status: SessionStatus; empty: string }> = [
   { empty: "Nothing is waiting on you.", label: "Needs you", status: "waiting" },
@@ -96,16 +100,20 @@ export function WorkstreamBoard({
   onClosed,
   onNewChat,
   onSelect,
+  beside,
   onToggleSidebar,
+  selectedId,
   sessions,
   sidebarHidden,
   workstreamId,
 }: {
+  beside: boolean;
   attention: boolean;
   onClosed: () => void;
-  onNewChat: (workstreamId: string) => void;
+  onNewChat: (workstreamId: string | null) => void;
   onSelect: (session: SessionSummary) => void;
   onToggleSidebar: () => void;
+  selectedId: string | null;
   sessions: SessionSummary[];
   sidebarHidden: boolean;
   workstreamId: string;
@@ -114,6 +122,7 @@ export function WorkstreamBoard({
   const isRunning = useIsRunning();
   const { pins, toggle: togglePin } = usePins();
   const phone = useMediaQuery(PHONE_QUERY);
+  const [olderShown, setOlderShown] = useState<Set<SessionStatus>>(new Set());
   const [tab, setTab] = useState<"chats" | "notes">("chats");
   const [renaming, setRenaming] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -133,10 +142,11 @@ export function WorkstreamBoard({
     }
     return byStatus;
   }, [group, isRunning, state]);
+  const now = useNow(true, 60_000);
 
   if (!group) {
     return (
-      <section className={styles.root}>
+      <section className={`${styles.root} ${beside ? styles.beside : ""}`}>
         <ViewHeader
           attention={attention}
           onToggleSidebar={onToggleSidebar}
@@ -154,16 +164,18 @@ export function WorkstreamBoard({
   }
 
   const { workstream } = group;
+  const general = workstream.id === GENERAL_ID;
+  const newChatTarget = general ? null : workstream.id;
   const activity = group.sessions.slice(0, 10);
 
   return (
-    <section className={styles.root}>
+    <section className={`${styles.root} ${beside ? styles.beside : ""}`}>
       <ViewHeader
         actions={
           <>
             <Button
               className={styles.wide}
-              onClick={() => onNewChat(workstream.id)}
+              onClick={() => onNewChat(newChatTarget)}
               startIcon={<IconPlus />}
               variant="contained"
             >
@@ -173,25 +185,28 @@ export function WorkstreamBoard({
               <IconButton
                 aria-label="New chat in this workstream"
                 className={styles.narrow}
-                onClick={() => onNewChat(workstream.id)}
+                onClick={() => onNewChat(newChatTarget)}
               >
                 <IconPlus />
               </IconButton>
             </Tooltip>
-            <Tooltip title="Workstream actions">
-              <IconButton
-                aria-label="Workstream actions"
-                onClick={(event) => setMoreAnchor(event.currentTarget)}
-              >
-                <IconMore />
-              </IconButton>
-            </Tooltip>
+            {!general && (
+              <Tooltip title="Workstream actions">
+                <IconButton
+                  aria-label="Workstream actions"
+                  onClick={(event) => setMoreAnchor(event.currentTarget)}
+                >
+                  <IconMore />
+                </IconButton>
+              </Tooltip>
+            )}
           </>
         }
         attention={attention}
         onToggleSidebar={onToggleSidebar}
         sidebarHidden={sidebarHidden}
         subtitle={[
+          general ? "Chats not in another workstream" : "",
           `${group.sessions.length} chat${group.sessions.length === 1 ? "" : "s"}`,
           group.waiting ? `${group.waiting} waiting` : "",
           group.running ? `${group.running} running` : "",
@@ -221,7 +236,7 @@ export function WorkstreamBoard({
             role="tab"
             type="button"
           >
-            Notes &amp; activity
+            {general ? "Activity" : "Notes & activity"}
           </button>
         </div>
       )}
@@ -230,19 +245,27 @@ export function WorkstreamBoard({
         {(!phone || tab === "chats") && (
           <div className={styles.board}>
             {COLUMNS.map((column) => {
-              const list = columns.get(column.status) ?? [];
+              const all = columns.get(column.status) ?? [];
+              const aged = general && AGED.includes(column.status);
+              const expandedOlder = olderShown.has(column.status);
+              const list =
+                aged && !expandedOlder
+                  ? all.filter((session) => now - session.lastModified <= RECENT_MS)
+                  : all;
+              const hidden = all.length - list.length;
               return (
                 <div className={styles.column} key={column.status}>
                   <h2 className={styles.columnHead}>
                     <span aria-hidden className={`${styles.dot} ${styles[column.status]}`} />
                     {column.label}
-                    <span className={styles.columnCount}>{list.length}</span>
+                    <span className={styles.columnCount}>{all.length}</span>
                   </h2>
                   {list.length === 0 && <p className={styles.empty}>{column.empty}</p>}
                   {list.map((session) => (
                     <div className={styles.cardWrap} key={session.sessionId}>
                       <button
-                        className={styles.card}
+                        aria-current={session.sessionId === selectedId || undefined}
+                        className={`${styles.card} ${session.sessionId === selectedId ? styles.cardOn : ""}`}
                         onClick={() => onSelect(session)}
                         type="button"
                       >
@@ -281,6 +304,17 @@ export function WorkstreamBoard({
                       </button>
                     </div>
                   ))}
+                  {hidden > 0 && (
+                    <button
+                      className={styles.older}
+                      onClick={() =>
+                        setOlderShown((current) => new Set(current).add(column.status))
+                      }
+                      type="button"
+                    >
+                      Show older · {hidden}
+                    </button>
+                  )}
                 </div>
               );
             })}
@@ -289,14 +323,16 @@ export function WorkstreamBoard({
 
         {(!phone || tab === "notes") && (
           <aside className={styles.side}>
-            <div>
-              <h2 className={styles.sideHead}>Shared notes</h2>
-              <Notes id={workstream.id} key={workstream.id} notes={workstream.notes} />
-              <p className={styles.hint}>
-                Saved on this machine and shown on every device. Chats in this workstream that you
-                run from LAST get these notes as their system prompt on every turn.
-              </p>
-            </div>
+            {!general && (
+              <div>
+                <h2 className={styles.sideHead}>Shared notes</h2>
+                <Notes id={workstream.id} key={workstream.id} notes={workstream.notes} />
+                <p className={styles.hint}>
+                  Saved on this machine and shown on every device. Chats in this workstream that you
+                  run from LAST get these notes as their system prompt on every turn.
+                </p>
+              </div>
+            )}
             <div>
               <h2 className={styles.sideHead}>Recent activity</h2>
               {activity.length === 0 ? (
@@ -336,32 +372,34 @@ export function WorkstreamBoard({
         )}
       </div>
 
-      <Menu anchorEl={moreAnchor} onClose={() => setMoreAnchor(null)} open={moreAnchor !== null}>
-        <MenuItem
-          onClick={() => {
-            setMoreAnchor(null);
-            setRenaming(true);
-          }}
-        >
-          Rename or recolour
-        </MenuItem>
-        <MenuItem
-          onClick={() => {
-            setMoreAnchor(null);
-            updateWorkstream(workstream.id, { archived: !workstream.archived });
-          }}
-        >
-          {workstream.archived ? "Unarchive" : "Archive"}
-        </MenuItem>
-        <MenuItem
-          onClick={() => {
-            setMoreAnchor(null);
-            setConfirmDelete(true);
-          }}
-        >
-          Delete workstream…
-        </MenuItem>
-      </Menu>
+      {!general && (
+        <Menu anchorEl={moreAnchor} onClose={() => setMoreAnchor(null)} open={moreAnchor !== null}>
+          <MenuItem
+            onClick={() => {
+              setMoreAnchor(null);
+              setRenaming(true);
+            }}
+          >
+            Rename or recolour
+          </MenuItem>
+          <MenuItem
+            onClick={() => {
+              setMoreAnchor(null);
+              updateWorkstream(workstream.id, { archived: !workstream.archived });
+            }}
+          >
+            {workstream.archived ? "Unarchive" : "Archive"}
+          </MenuItem>
+          <MenuItem
+            onClick={() => {
+              setMoreAnchor(null);
+              setConfirmDelete(true);
+            }}
+          >
+            Delete workstream…
+          </MenuItem>
+        </Menu>
+      )}
 
       <WorkstreamMenu
         anchor={cardAnchor}
@@ -383,7 +421,7 @@ export function WorkstreamBoard({
         }
       />
 
-      {renaming && (
+      {renaming && !general && (
         <WorkstreamDialog
           action="Save"
           initialColor={workstream.color}
@@ -397,11 +435,15 @@ export function WorkstreamBoard({
         />
       )}
 
-      <Dialog maxWidth="xs" onClose={() => setConfirmDelete(false)} open={confirmDelete}>
+      <Dialog
+        maxWidth="xs"
+        onClose={() => setConfirmDelete(false)}
+        open={confirmDelete && !general}
+      >
         <DialogTitle>Delete {workstream.name}?</DialogTitle>
         <DialogContent className={styles.confirm}>
-          Its {group.sessions.length} chat{group.sessions.length === 1 ? "" : "s"} move to Other
-          chats and its notes are deleted. The chats themselves stay on disk.
+          Its {group.sessions.length} chat{group.sessions.length === 1 ? "" : "s"} move to General
+          and its notes are deleted. The chats themselves stay on disk.
         </DialogContent>
         <DialogActions>
           <Button color="inherit" onClick={() => setConfirmDelete(false)}>

@@ -128,6 +128,11 @@
   background: var(--last-surface-high);
 }
 
+.row.rowOn {
+  background: var(--last-bg-primary-container);
+  box-shadow: inset 0 0 0 1px var(--last-border-accent);
+}
+
 .row:focus-visible {
   outline: 2px solid var(--last-border-focus);
   outline-offset: -2px;
@@ -307,4 +312,87 @@
   to {
     transform: rotate(360deg);
   }
+}
+
+.dotIdle {
+  background: var(--last-fg-tertiary);
+}
+
+.tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: var(--last-radius-full);
+  background: var(--last-surface-high);
+  font-size: 11.5px;
+  color: var(--last-fg-secondary);
+}
+
+.tagDone {
+  color: var(--last-fg-success-strong);
+}
+
+.recent {
+  max-width: 960px;
+  margin-top: 28px;
+}
+
+.recentHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-bottom: 10px;
+  padding: 0 4px;
+}
+
+.recentTitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.recentSub {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--last-fg-tertiary);
+}
+
+.recentToggle {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--last-radius-full);
+  background: none;
+  color: var(--last-fg-accent);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.recentToggle:hover {
+  background: var(--last-surface-high);
+}
+
+@media (max-width: 640px) {
+  .recent {
+    margin-top: 20px;
+  }
+
+  .recentSub {
+    flex-basis: 100%;
+    order: 3;
+  }
+
+  .recentTitle {
+    flex: 1;
+  }
+}
+
+.beside .row {
+  grid-template-columns: 12px minmax(0, 1fr);
+}
+
+.beside .rowAgents {
+  grid-column: 2;
 }

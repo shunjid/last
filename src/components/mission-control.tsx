@@ -1,10 +1,10 @@
 "use client";
 
 import Button from "@mui/material/Button";
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { agentState, useAgentFeed, useNow } from "@/client/agents";
-import { useIsRunning, useWorkstreamGroups } from "@/client/workstreams";
+import { statusOf, useIsRunning, useWorkstreamGroups } from "@/client/workstreams";
 import { PULL_THRESHOLD, usePullRefresh } from "@/client/use-pull-refresh";
 import { duration, relativeStamp } from "@/lib/format";
 import type { SessionSummary, Workstream } from "@/lib/types";
@@ -15,6 +15,7 @@ import { ViewHeader } from "./view-header";
 
 const MAX_AGENT_FEEDS = 3;
 const MAX_LANES = 4;
+const RECENT_MS = 48 * 60 * 60 * 1000;
 
 function reload() {
   window.location.reload();
@@ -51,29 +52,41 @@ function AgentLanes({ sessionId }: { sessionId: string }) {
 function Row({
   feed,
   onSelect,
+  recent,
+  selected,
   session,
   workstream,
 }: {
   feed: boolean;
+  recent?: "done" | "idle";
   onSelect: (session: SessionSummary) => void;
+  selected: boolean;
   session: SessionSummary;
-  workstream: Workstream | undefined;
+  workstream: Workstream;
 }) {
   return (
-    <button className={styles.row} onClick={() => onSelect(session)} type="button">
+    <button
+      aria-current={selected || undefined}
+      className={`${styles.row} ${selected ? styles.rowOn : ""}`}
+      onClick={() => onSelect(session)}
+      type="button"
+    >
       <span
         aria-hidden
-        className={`${styles.dot} ${session.waiting ? styles.dotWait : styles.dotRun}`}
+        className={`${styles.dot} ${recent ? styles.dotIdle : session.waiting ? styles.dotWait : styles.dotRun}`}
       />
       <span className={styles.rowMain}>
         <span className={styles.rowTitle}>{session.title}</span>
         <span className={styles.sub}>
-          {workstream ? workstream.name : "No workstream"} · {session.project} ·{" "}
-          {relativeStamp(session.lastModified)}
+          {workstream.name} · {session.project} · {relativeStamp(session.lastModified)}
         </span>
       </span>
       <span className={styles.rowAgents}>
-        {session.waiting ? (
+        {recent ? (
+          <span className={`${styles.tag} ${recent === "done" ? styles.tagDone : ""}`}>
+            {recent === "done" ? "Done" : "Paused"}
+          </span>
+        ) : session.waiting ? (
           <span className={styles.ask}>
             <IconTriangleExclamation />
             Waiting for your answer. Open the chat to reply.
@@ -93,15 +106,21 @@ export function MissionControl({
   onNewChat,
   onOpenWorkstream,
   onSelect,
+  beside,
+  hidden,
   onToggleSidebar,
+  selectedId,
   sessions,
   sidebarHidden,
 }: {
+  beside: boolean;
+  hidden: boolean;
   attention: boolean;
   onNewChat: () => void;
   onOpenWorkstream: (workstreamId: string) => void;
   onSelect: (session: SessionSummary) => void;
   onToggleSidebar: () => void;
+  selectedId: string | null;
   sessions: SessionSummary[];
   sidebarHidden: boolean;
 }) {
@@ -109,25 +128,44 @@ export function MissionControl({
   const { pull, refreshing } = usePullRefresh(scrollRef, reload);
   const isRunning = useIsRunning();
   const { groups, state } = useWorkstreamGroups(sessions);
-  const workstreamOf = useMemo(
-    () => new Map(state.workstreams.map((workstream) => [workstream.id, workstream])),
-    [state.workstreams],
+  const now = useNow(true, 60_000);
+  const [recentOpen, setRecentOpen] = useState(true);
+  const workstreamOf = useMemo(() => {
+    const map = new Map<string, Workstream>();
+    for (const group of groups) {
+      for (const session of group.sessions) map.set(session.sessionId, group.workstream);
+    }
+    return map;
+  }, [groups]);
+  const recentGroups = useMemo(
+    () =>
+      groups
+        .map((group) => ({
+          sessions: group.sessions.filter(
+            (session) =>
+              now - session.lastModified <= RECENT_MS &&
+              statusOf(session, state, isRunning) !== "waiting" &&
+              statusOf(session, state, isRunning) !== "running",
+          ),
+          workstream: group.workstream,
+        }))
+        .filter((group) => group.sessions.length > 0)
+        .sort((a, b) => b.sessions[0].lastModified - a.sessions[0].lastModified),
+    [groups, isRunning, now, state],
   );
+  const recentCount = recentGroups.reduce((sum, group) => sum + group.sessions.length, 0);
 
   const waiting = sessions.filter((session) => session.waiting);
   const running = sessions
     .filter((session) => !session.waiting && isRunning(session))
     .sort((a, b) => b.lastModified - a.lastModified);
-  const fed = new Set(running.slice(0, MAX_AGENT_FEEDS).map((session) => session.sessionId));
-  const activeGroups = groups.filter((group) => group.running + group.waiting > 0);
-  const looseRunning = running.filter(
-    (session) => !workstreamOf.has(state.assignments[session.sessionId] ?? ""),
+  const fed = new Set(
+    hidden ? [] : running.slice(0, MAX_AGENT_FEEDS).map((session) => session.sessionId),
   );
-  const workstreamFor = (session: SessionSummary) =>
-    workstreamOf.get(state.assignments[session.sessionId] ?? "");
+  const activeGroups = groups.filter((group) => group.running + group.waiting > 0);
 
   return (
-    <section className={styles.root}>
+    <section className={`${styles.root} ${beside ? styles.beside : ""}`}>
       <ViewHeader
         actions={
           <Button onClick={onNewChat} startIcon={<IconPlus />} variant="contained">
@@ -171,7 +209,7 @@ export function MissionControl({
           </div>
         </div>
 
-        {waiting.length + running.length === 0 && (
+        {waiting.length + running.length === 0 && recentCount === 0 && (
           <p className={styles.empty}>
             Nothing is running and nothing is waiting on you. Start a chat, or open a workstream
             from the sidebar.
@@ -186,8 +224,9 @@ export function MissionControl({
                 feed={false}
                 key={session.sessionId}
                 onSelect={onSelect}
+                selected={session.sessionId === selectedId}
                 session={session}
-                workstream={workstreamFor(session)}
+                workstream={workstreamOf.get(session.sessionId) as Workstream}
               />
             ))}
           </section>
@@ -195,7 +234,7 @@ export function MissionControl({
 
         {groups.map((group) => {
           const list = running.filter(
-            (session) => state.assignments[session.sessionId] === group.workstream.id,
+            (session) => workstreamOf.get(session.sessionId) === group.workstream,
           );
           if (list.length === 0) return null;
           return (
@@ -220,6 +259,7 @@ export function MissionControl({
                   feed={fed.has(session.sessionId)}
                   key={session.sessionId}
                   onSelect={onSelect}
+                  selected={session.sessionId === selectedId}
                   session={session}
                   workstream={group.workstream}
                 />
@@ -228,18 +268,53 @@ export function MissionControl({
           );
         })}
 
-        {looseRunning.length > 0 && (
-          <section className={styles.group}>
-            <h2 className={styles.groupHead}>Other chats</h2>
-            {looseRunning.map((session) => (
-              <Row
-                feed={fed.has(session.sessionId)}
-                key={session.sessionId}
-                onSelect={onSelect}
-                session={session}
-                workstream={undefined}
-              />
-            ))}
+        {recentCount > 0 && (
+          <section className={styles.recent}>
+            <div className={styles.recentHead}>
+              <h2 className={styles.recentTitle}>Recent</h2>
+              <span className={styles.recentSub}>
+                Idle chats from the last 2 days · {recentCount}
+              </span>
+              <button
+                aria-expanded={recentOpen}
+                className={styles.recentToggle}
+                onClick={() => setRecentOpen((open) => !open)}
+                type="button"
+              >
+                {recentOpen ? "Hide" : "Show"}
+              </button>
+            </div>
+            {recentOpen &&
+              recentGroups.map((group) => (
+                <section className={styles.group} key={group.workstream.id}>
+                  <h2 className={styles.groupHead}>
+                    <button
+                      className={styles.groupLink}
+                      onClick={() => onOpenWorkstream(group.workstream.id)}
+                      type="button"
+                    >
+                      <span
+                        aria-hidden
+                        className={styles.swatch}
+                        style={{ background: group.workstream.color }}
+                      />
+                      {group.workstream.name}
+                      <span className={styles.groupMeta}>{group.sessions.length}</span>
+                    </button>
+                  </h2>
+                  {group.sessions.map((session) => (
+                    <Row
+                      feed={false}
+                      key={session.sessionId}
+                      onSelect={onSelect}
+                      selected={session.sessionId === selectedId}
+                      recent={state.done.includes(session.sessionId) ? "done" : "idle"}
+                      session={session}
+                      workstream={group.workstream}
+                    />
+                  ))}
+                </section>
+              ))}
           </section>
         )}
       </div>

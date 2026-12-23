@@ -29,7 +29,7 @@ import type { SessionSummary } from "@/lib/types";
 
 import { AgentDrawer } from "./agent-drawer";
 import { AgentsStrip } from "./agents-strip";
-import { ChatHeader } from "./chat-header";
+import { ChatHeader, type ChatNav } from "./chat-header";
 import styles from "./chat-pane.module.css";
 import { Composer, PENDING_SCOPE_PREFIX } from "./composer";
 import { EmptyState } from "./empty-state";
@@ -40,11 +40,14 @@ import { ThreadView } from "./thread-view";
 
 type Pick = { against: string | null; value: string };
 
+export type { ChatNav };
+
 export function ChatPane({
   attention,
   home,
   mode,
   models,
+  nav,
   onDraftWorkstream,
   onModeChange,
   onOpenPalette,
@@ -59,6 +62,7 @@ export function ChatPane({
   home: string;
   mode: PermissionMode;
   models: ModelChoice[];
+  nav?: ChatNav;
   onDraftWorkstream: (workstreamId: string | null) => void;
   onModeChange: (mode: PermissionMode) => void;
   onOpenPalette: () => void;
@@ -212,7 +216,8 @@ export function ChatPane({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [fresh, openFind]);
-  const reading = readingOn && !fresh;
+  const drawer = nav?.kind === "drawer";
+  const reading = readingOn && !fresh && !drawer;
   const typingInDeck = deckTyping && !fresh;
 
   useEffect(() => {
@@ -297,20 +302,28 @@ export function ChatPane({
   }, [detailAgents, sideSessionId]);
   const agentsActive = busy || serverBusy || terminalBusy || view.activity !== null;
 
+  const expand = nav?.kind === "drawer" ? nav.onExpand : undefined;
+
   const openSide = useCallback(() => {
     setAgentPanel(null);
     setSideOpen(true);
-  }, []);
+    expand?.();
+  }, [expand]);
 
-  const openAgent = useCallback((agentId: string) => {
-    setSideOpen(false);
-    setAgentPanel({ agentId });
-  }, []);
+  const openAgent = useCallback(
+    (agentId: string) => {
+      setSideOpen(false);
+      setAgentPanel({ agentId });
+      expand?.();
+    },
+    [expand],
+  );
 
   const openAgents = useCallback(() => {
     setSideOpen(false);
     setAgentPanel({ agentId: null });
-  }, []);
+    expand?.();
+  }, [expand]);
 
   const closeAgent = useCallback(() => setAgentPanel(null), []);
 
@@ -397,7 +410,8 @@ export function ChatPane({
               cardsView={cardsView}
               onDraftWorkstream={onDraftWorkstream}
               onOpenFind={fresh ? undefined : openFind}
-              onToggleReading={fresh ? undefined : () => setReadingOn(true)}
+              nav={nav}
+              onToggleReading={fresh || drawer ? undefined : () => setReadingOn(true)}
               onToggleCards={
                 phone && !fresh
                   ? () => {

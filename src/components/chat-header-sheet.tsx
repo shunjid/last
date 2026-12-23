@@ -139,7 +139,7 @@ export function ChatHeaderSheet({
             <IconLayerGroup />
           )}
           <span className={`${styles.value} ${styles.sans}`}>
-            {workstream ? workstream.name : "No workstream"}
+            {workstream ? workstream.name : "General"}
           </span>
           <button
             className={styles.rowAction}

@@ -22,6 +22,59 @@
   display: none;
 }
 
+.back {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 40%;
+  height: 34px;
+  padding: 0 14px 0 10px;
+  border: 1px solid var(--last-border-default);
+  border-radius: var(--last-radius-full);
+  background: var(--last-bg-paper);
+  color: var(--last-fg-default);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.back:hover {
+  background-image: linear-gradient(var(--last-state-hover), var(--last-state-hover));
+}
+
+.back:focus-visible {
+  outline: 2px solid var(--last-border-focus);
+  outline-offset: 2px;
+}
+
+.back svg {
+  font-size: 18px;
+}
+
+.backLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.inDrawer {
+  padding-left: 16px;
+}
+
+.inDrawer .wideOnly,
+.inDrawer .fineOnly,
+.inDrawer .contextMeter,
+.inDrawer .fullPath {
+  display: none;
+}
+
+.inDrawer .repoName {
+  display: block;
+}
+
 .identity {
   position: relative;
   display: flex;
@@ -265,6 +318,19 @@
   padding: 1px 6px;
   border-radius: var(--last-radius-xs);
   background: color-mix(in srgb, var(--last-fg-default) 8%, transparent);
+}
+
+@container (max-width: 580px) {
+  .root .wideOnly,
+  .root .fineOnly,
+  .contextMeter,
+  .fullPath {
+    display: none;
+  }
+
+  .repoName {
+    display: block;
+  }
 }
 
 @container (max-width: 880px) {
