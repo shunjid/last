@@ -9,8 +9,18 @@ import { readDrafts, readSharedState } from "@/server/state";
 import { Providers } from "./providers";
 import "./globals.css";
 
-const sans = Google_Sans({ display: "swap", subsets: ["latin"], variable: "--font-sans" });
-const mono = Google_Sans_Code({ display: "swap", subsets: ["latin"], variable: "--font-mono" });
+const sans = Google_Sans({
+  display: "swap",
+  fallback: ["system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+  subsets: ["latin"],
+  variable: "--font-sans",
+});
+const mono = Google_Sans_Code({
+  display: "swap",
+  fallback: ["ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
+  subsets: ["latin"],
+  variable: "--font-mono",
+});
 
 export const metadata: Metadata = {
   appleWebApp: { capable: true, statusBarStyle: "default", title: "LAST" },
