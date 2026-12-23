@@ -142,20 +142,23 @@ still has to grant permission itself.
 
 ## Settings files
 
-LAST reads `LAST_SETTING_SOURCES`, a comma separated list of `user`, `project` and `local`. It is
-empty by default, so the app loads no `~/.claude/settings.json`, no `<cwd>/.claude/settings.json`
-and no `.claude/settings.local.json`, and every tool call reaches the browser permission prompt in
-Ask before changes, Auto-accept edits, and Plan only. Auto mode, the default, is the exception:
-Anthropic's classifier decides the calls it's confident about on its own, and only escalates the
-rest to the same prompt. See the README for what that trade-off means in practice.
+`src/server/settings.ts` picks the settings sources for each chat from the chat's folder.
 
-The trade-off is that your project instruction files are not loaded either. `CLAUDE.md` and
-`AGENTS.md` are read for a run only when you opt in.
+- `user` always loads: `~/.claude/settings.json`, your user MCP servers and your plugins.
+- `project` and `local` load only when Claude Code's trust prompt has been accepted for the folder
+  or a folder above it. LAST reads that from `~/.claude.json` with the same check the folder picker
+  uses. `project` is also what loads `CLAUDE.md`.
 
-`LAST_SETTING_SOURCES=project` loads the project's `.claude/settings.json`, which is also what loads
-`CLAUDE.md` and `AGENTS.md`. `LAST_SETTING_SOURCES=user,project,local` restores full CLI parity.
 Once a settings file is loaded, the SDK applies its allow rules before the browser prompt ever
-appears, so anything on your allow list runs unprompted, and hooks in those files execute too.
+appears, so anything on your allow list runs unprompted, and hooks in those files execute too. In
+Auto mode, the default, Anthropic's classifier also decides the calls it's confident about on its
+own and only escalates the rest to the same prompt. A folder you have not trusted cannot add allow
+rules, hooks, MCP servers or instructions of its own.
+
+`LAST_SETTING_SOURCES` overrides that choice for every chat. It is a comma separated list of `user`,
+`project` and `local`. An empty value loads no settings files at all, which also leaves out your MCP
+servers, plugins and `CLAUDE.md`. The model list probe in `src/server/models.ts` loads no settings
+files either way, so refreshing the list never runs your hooks.
 
 ## Ultracode and the Workflow tool
 
