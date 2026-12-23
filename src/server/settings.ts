@@ -24,8 +24,6 @@ function parse(raw: string | undefined): SettingSource[] | null {
 
 const override = parse(process.env.LAST_SETTING_SOURCES);
 
-export const settingSources: SettingSource[] = override ?? [];
-
 export async function settingSourcesFor(cwd: string): Promise<SettingSource[]> {
   if (override) return [...override];
   return (await isTrustedCwd(cwd)) ? [...VALID] : ["user"];

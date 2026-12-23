@@ -23,7 +23,7 @@ import { announceRun } from "@/server/run-watch";
 import { FrameMapper } from "@/server/sdk-frames";
 import { answersSendNow } from "@/server/send-now";
 import { invalidateCwdAllowlist, resolveChatCwd } from "@/server/sessions";
-import { settingSources } from "@/server/settings";
+import { settingSourcesFor } from "@/server/settings";
 import { applyStateOp, workstreamPrompt } from "@/server/state";
 
 export const runtime = "nodejs";
@@ -47,6 +47,7 @@ export async function POST(request: Request) {
   const newInWorkstream = sessionId ? undefined : workstreamId;
   const systemPrompt = await workstreamPrompt(sessionId, newInWorkstream).catch(() => null);
   const cwd = resolved.cwd;
+  const settingSources = await settingSourcesFor(cwd);
   const useModel = model && model !== DEFAULT_MODEL ? model : undefined;
   const useEffort =
     effort && (await effortAllowed(model ?? DEFAULT_MODEL, effort)) ? effort : undefined;
