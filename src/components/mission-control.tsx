@@ -9,7 +9,7 @@ import { PULL_THRESHOLD, usePullRefresh } from "@/client/use-pull-refresh";
 import { duration, relativeStamp } from "@/lib/format";
 import type { SessionSummary, Workstream } from "@/lib/types";
 
-import { IconPlus, IconRefresh, IconTriangleExclamation } from "./icons";
+import { IconPlus, IconRefresh, IconTriangleExclamation, IconViewKanban } from "./icons";
 import styles from "./mission-control.module.css";
 import { ViewHeader } from "./view-header";
 
@@ -98,6 +98,35 @@ function Row({
         )}
       </span>
     </button>
+  );
+}
+
+function GroupHead({
+  count,
+  onOpen,
+  workstream,
+}: {
+  count?: number;
+  onOpen: () => void;
+  workstream: Workstream;
+}) {
+  return (
+    <h2 className={styles.groupHead}>
+      <span className={styles.groupName}>
+        <span aria-hidden className={styles.swatch} style={{ background: workstream.color }} />
+        {workstream.name}
+        {count !== undefined && <span className={styles.groupMeta}>{count}</span>}
+      </span>
+      <button
+        aria-label={`Open the ${workstream.name} board`}
+        className={styles.boardLink}
+        onClick={onOpen}
+        type="button"
+      >
+        <IconViewKanban />
+        Board
+      </button>
+    </h2>
   );
 }
 
@@ -239,21 +268,10 @@ export function MissionControl({
           if (list.length === 0) return null;
           return (
             <section className={styles.group} key={group.workstream.id}>
-              <h2 className={styles.groupHead}>
-                <button
-                  className={styles.groupLink}
-                  onClick={() => onOpenWorkstream(group.workstream.id)}
-                  type="button"
-                >
-                  <span
-                    aria-hidden
-                    className={styles.swatch}
-                    style={{ background: group.workstream.color }}
-                  />
-                  {group.workstream.name}
-                  <span className={styles.groupMeta}>open the board</span>
-                </button>
-              </h2>
+              <GroupHead
+                onOpen={() => onOpenWorkstream(group.workstream.id)}
+                workstream={group.workstream}
+              />
               {list.map((session) => (
                 <Row
                   feed={fed.has(session.sessionId)}
@@ -287,21 +305,11 @@ export function MissionControl({
             {recentOpen &&
               recentGroups.map((group) => (
                 <section className={styles.group} key={group.workstream.id}>
-                  <h2 className={styles.groupHead}>
-                    <button
-                      className={styles.groupLink}
-                      onClick={() => onOpenWorkstream(group.workstream.id)}
-                      type="button"
-                    >
-                      <span
-                        aria-hidden
-                        className={styles.swatch}
-                        style={{ background: group.workstream.color }}
-                      />
-                      {group.workstream.name}
-                      <span className={styles.groupMeta}>{group.sessions.length}</span>
-                    </button>
-                  </h2>
+                  <GroupHead
+                    count={group.sessions.length}
+                    onOpen={() => onOpenWorkstream(group.workstream.id)}
+                    workstream={group.workstream}
+                  />
                   {group.sessions.map((session) => (
                     <Row
                       feed={false}
