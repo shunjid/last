@@ -348,7 +348,7 @@ export function Workspace({
                 attention={attention}
                 beside={peeking}
                 hidden={view.kind === "chat" && !peeking}
-                onNewChat={() => newChat(null)}
+                onNewChat={newChat}
                 onOpenWorkstream={(id) => openView({ id, kind: "workstream" })}
                 onSelect={openFromBoard}
                 onToggleSidebar={() => setRailOpen(true)}

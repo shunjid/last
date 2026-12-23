@@ -135,9 +135,12 @@ const NotesSchema = z.string().max(20_000);
 
 const ThemeModeSchema = z.enum(["light", "dark", "system"]);
 
+const MissionOpenSchema = z.array(z.string().min(1).max(100)).max(500);
+
 export const PrefsPatchSchema = z.strictObject({
   agentRail: z.number().min(AGENT_RAIL_MIN).max(AGENT_RAIL_MAX).optional(),
   effort: z.string().min(1).max(40).optional(),
+  missionOpen: MissionOpenSchema.optional(),
   model: z.string().min(1).max(200).optional(),
   notify: z.boolean().optional(),
   theme: ThemeModeSchema.optional(),
@@ -193,11 +196,19 @@ export const StoredStateSchema = z.object({
     .object({
       agentRail: z.number().min(AGENT_RAIL_MIN).max(AGENT_RAIL_MAX).catch(50),
       effort: z.string().catch("auto"),
+      missionOpen: MissionOpenSchema.catch([]),
       model: z.string().catch("default"),
       notify: z.boolean().catch(false),
       theme: ThemeModeSchema.catch("system"),
     })
-    .catch({ agentRail: 50, effort: "auto", model: "default", notify: false, theme: "system" }),
+    .catch({
+      agentRail: 50,
+      effort: "auto",
+      missionOpen: [],
+      model: "default",
+      notify: false,
+      theme: "system",
+    }),
   revision: z.number().int().nonnegative().catch(0),
   workstreams: z
     .array(

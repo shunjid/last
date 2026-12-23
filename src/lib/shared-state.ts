@@ -26,7 +26,14 @@ export const EMPTY_STATE: SharedState = {
   done: [],
   epoch: "",
   pins: [],
-  prefs: { agentRail: 50, effort: "auto", model: DEFAULT_MODEL, notify: false, theme: "system" },
+  prefs: {
+    agentRail: 50,
+    effort: "auto",
+    missionOpen: [],
+    model: DEFAULT_MODEL,
+    notify: false,
+    theme: "system",
+  },
   revision: 0,
   workstreams: [],
 };
