@@ -315,6 +315,15 @@ export function Sidebar({
         <div className={styles.section}>
           <div className={styles.projectsHead}>
             <span className={styles.projectsLabel}>Workstreams</span>
+            {visibleGroups.some((group) => expanded.has(group.workstream.id)) && (
+              <button
+                className={styles.collapseAll}
+                onClick={() => setExpanded(new Set())}
+                type="button"
+              >
+                Collapse all
+              </button>
+            )}
             <button className={styles.collapseAll} onClick={() => setCreating(true)} type="button">
               + New
             </button>

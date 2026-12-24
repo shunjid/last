@@ -98,6 +98,10 @@
   transition: background var(--last-duration-sm) var(--last-ease-standard);
 }
 
+.collapseAll + .collapseAll {
+  margin-left: 0;
+}
+
 .collapseAll:hover {
   background: var(--last-state-hover);
 }
