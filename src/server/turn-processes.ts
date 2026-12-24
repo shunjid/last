@@ -35,6 +35,7 @@ const watch: Watch =
 export function spawnTurnProcess({ args, command, cwd, env, signal }: SpawnOptions) {
   return spawn(command, args, {
     cwd,
+    detached: true,
     env: env as NodeJS.ProcessEnv,
     signal,
     stdio: ["pipe", "pipe", "ignore"],
