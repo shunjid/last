@@ -363,6 +363,7 @@ export function ChatPane({
   const composer = (
     <Composer
       busy={stoppable || terminalBusy}
+      cwd={cwd}
       disabled={loading}
       effort={effort ?? AUTO_EFFORT}
       effortLevels={effortLevels}
