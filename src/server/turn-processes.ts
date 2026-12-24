@@ -24,16 +24,29 @@ type Watch = {
   timer: ReturnType<typeof setInterval> | null;
 };
 
+type Exit = { started: boolean };
+
 declare global {
   var __lastOrphans__: Watch | undefined;
+  var __lastExit__: Exit | undefined;
 }
 
 const watch: Watch =
   globalThis.__lastOrphans__ ??
   (globalThis.__lastOrphans__ = { busy: false, orphans: new Map(), ready: null, timer: null });
 
+const exit: Exit = globalThis.__lastExit__ ?? (globalThis.__lastExit__ = watchExit());
+
+function watchExit(): Exit {
+  const state = { started: false };
+  process.prependListener("exit", () => {
+    state.started = true;
+  });
+  return state;
+}
+
 export function spawnTurnProcess({ args, command, cwd, env, signal }: SpawnOptions) {
-  return spawn(command, args, {
+  const child = spawn(command, args, {
     cwd,
     detached: true,
     env: env as NodeJS.ProcessEnv,
@@ -41,6 +54,9 @@ export function spawnTurnProcess({ args, command, cwd, env, signal }: SpawnOptio
     stdio: ["pipe", "pipe", "ignore"],
     windowsHide: true,
   });
+  const kill = child.kill.bind(child);
+  child.kill = (signal) => !exit.started && kill(signal);
+  return child;
 }
 
 function alive(pid: number) {
