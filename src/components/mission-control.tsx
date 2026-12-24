@@ -1,16 +1,19 @@
 "use client";
 
 import Button from "@mui/material/Button";
-import { type ReactNode, useMemo, useRef, useState } from "react";
+import Menu from "@mui/material/Menu";
+import MenuItem from "@mui/material/MenuItem";
+import { useMemo, useRef, useState } from "react";
 
 import { agentState, useAgentFeed, useNow } from "@/client/agents";
+import { useBackClose } from "@/client/back";
 import { currentShared, dispatch } from "@/client/shared-state";
 import { GENERAL_ID, statusOf, useIsRunning, useWorkstreamGroups } from "@/client/workstreams";
 import { PULL_THRESHOLD, usePullRefresh } from "@/client/use-pull-refresh";
 import { duration, relativeStamp } from "@/lib/format";
 import type { SessionSummary, Workstream } from "@/lib/types";
 
-import { IconChevronRight, IconPlus, IconRefresh, IconViewKanban } from "./icons";
+import { IconFolder, IconMoreHoriz, IconPlus, IconRefresh, IconViewKanban } from "./icons";
 import styles from "./mission-control.module.css";
 import { StatsCard } from "./stats-card";
 import { ViewHeader } from "./view-header";
@@ -18,9 +21,8 @@ import { ViewHeader } from "./view-header";
 const MAX_AGENT_FEEDS = 3;
 const MAX_LANES = 4;
 const RECENT_MS = 48 * 60 * 60 * 1000;
-const SECTIONS = ["waiting", "running", "recent"] as const;
 
-type Section = (typeof SECTIONS)[number];
+type Section = "waiting" | "running" | "recent";
 type Group = { sessions: SessionSummary[]; workstream: Workstream };
 
 function reload() {
@@ -79,54 +81,20 @@ function Row({
         aria-hidden
         className={`${styles.dot} ${status === "waiting" ? styles.dotWait : status === "running" ? styles.dotRun : styles.dotIdle}`}
       />
-      <span className={`${styles.rowTitle} ${status === "recent" ? styles.rowTitleIdle : ""}`}>
-        {session.title}
+      <span className={styles.rowMain}>
+        <span className={`${styles.rowTitle} ${status === "recent" ? styles.rowTitleIdle : ""}`}>
+          {session.title}
+        </span>
+        {session.cwd && (
+          <span className={styles.repo}>
+            <IconFolder />
+            <span className={styles.repoName}>{session.project}</span>
+          </span>
+        )}
       </span>
       <span className={styles.sub}>{meta}</span>
       {feed && <AgentLanes sessionId={session.sessionId} />}
     </button>
-  );
-}
-
-function Disclosure({
-  actions,
-  children,
-  count,
-  label,
-  lead,
-  nested,
-  note,
-  onToggle,
-  open,
-}: {
-  actions?: ReactNode;
-  children: ReactNode;
-  count: number;
-  label: string;
-  lead: ReactNode;
-  nested?: boolean;
-  note?: string;
-  onToggle: () => void;
-  open: boolean;
-}) {
-  return (
-    <section className={nested ? styles.group : styles.section}>
-      <div className={`${styles.head} ${open ? styles.open : ""}`}>
-        <button aria-expanded={open} className={styles.toggle} onClick={onToggle} type="button">
-          <span aria-hidden className={styles.chevron}>
-            <IconChevronRight />
-          </span>
-          {lead}
-          <span className={styles.label}>{label}</span>
-          <span className={styles.count}>
-            {count}
-            {note ? ` · ${note}` : ""}
-          </span>
-        </button>
-        {actions && <span className={styles.actions}>{actions}</span>}
-      </div>
-      {open && <div className={styles.body}>{children}</div>}
-    </section>
   );
 }
 
@@ -160,6 +128,9 @@ export function MissionControl({
   const now = useNow(true, 60_000);
   const [query, setQuery] = useState("");
   const [only, setOnly] = useState<Section | null>(null);
+  const [menu, setMenu] = useState<{ anchor: HTMLElement; workstream: Workstream } | null>(null);
+  const closeMenu = () => setMenu(null);
+  useBackClose(menu !== null, closeMenu);
   const saved = useMemo(() => new Set(state.prefs.missionOpen), [state.prefs.missionOpen]);
 
   const waiting = sessions.filter((session) => session.waiting);
@@ -222,7 +193,6 @@ export function MissionControl({
   const groupKeys = (section: Section, list: Group[]) =>
     list.map((group) => `${section}:${group.workstream.id}`);
   const valid = new Set<string>([
-    ...SECTIONS,
     ...groups.flatMap((group) => [
       `running:${group.workstream.id}`,
       `recent:${group.workstream.id}`,
@@ -236,11 +206,7 @@ export function MissionControl({
     save(current.includes(key) ? current.filter((k) => k !== key) : [...current, key]);
   };
   const expandAll = () =>
-    save([
-      ...SECTIONS,
-      ...groupKeys("running", runningGroups),
-      ...groupKeys("recent", recentGroups),
-    ]);
+    save([...groupKeys("running", runningGroups), ...groupKeys("recent", recentGroups)]);
 
   const row = (session: SessionSummary, status: Section, meta: string) => (
     <Row
@@ -257,55 +223,58 @@ export function MissionControl({
     list.map((group) => {
       const { workstream } = group;
       const key = `${section}:${workstream.id}`;
+      const open = isOpen(key);
       return (
-        <Disclosure
-          actions={
-            <>
-              <button
-                aria-label={`Open the ${workstream.name} board`}
-                className={styles.action}
-                onClick={() => onOpenWorkstream(workstream.id)}
-                type="button"
-              >
-                <IconViewKanban />
-                Board
-              </button>
-              <button
-                aria-label={`New chat in ${workstream.name}`}
-                className={styles.action}
-                onClick={() => onNewChat(workstream.id === GENERAL_ID ? null : workstream.id)}
-                type="button"
-              >
-                <IconPlus />
-                Chat
-              </button>
-            </>
-          }
-          count={group.sessions.length}
-          key={key}
-          label={workstream.name}
-          lead={
-            <span aria-hidden className={styles.swatch} style={{ background: workstream.color }} />
-          }
-          nested
-          onToggle={() => toggle(key)}
-          open={isOpen(key)}
-        >
-          {group.sessions.map((session) =>
-            row(session, section, relativeStamp(session.lastModified)),
-          )}
-        </Disclosure>
+        <div className={styles.segment} key={key}>
+          <div className={styles.groupHead}>
+            <button
+              aria-expanded={open}
+              className={styles.toggle}
+              onClick={() => toggle(key)}
+              type="button"
+            >
+              <span
+                aria-hidden
+                className={styles.swatch}
+                style={{ background: workstream.color }}
+              />
+              <span className={styles.groupName}>{workstream.name}</span>
+              <span className={styles.count}>{group.sessions.length}</span>
+            </button>
+            <button
+              aria-label={`Actions for ${workstream.name}`}
+              className={styles.more}
+              onClick={(event) => setMenu({ anchor: event.currentTarget, workstream })}
+              type="button"
+            >
+              <IconMoreHoriz />
+            </button>
+          </div>
+          {open &&
+            group.sessions.map((session) =>
+              row(session, section, relativeStamp(session.lastModified)),
+            )}
+        </div>
       );
     });
   const count = (list: Group[]) => list.reduce((sum, group) => sum + group.sessions.length, 0);
   const anything = totals.waiting + totals.running + totals.recent > 0;
   const nothingMatches =
     filtering && shown.waiting.length + shown.running.length + shown.recent.length === 0;
-  const lead = (dot: string) => <span aria-hidden className={`${styles.dot} ${dot}`} />;
+  const label = (dot: string, text: string, total: number, note?: string) => (
+    <h2 className={styles.label}>
+      <span aria-hidden className={`${styles.dot} ${dot}`} />
+      {text}
+      <span className={styles.count}>
+        {total}
+        {note ? ` · ${note}` : ""}
+      </span>
+    </h2>
+  );
   const chips: Array<{ label: string; section: Section; tone: string }> = [
-    { label: "need you", section: "waiting", tone: styles.chipWarn },
-    { label: "running", section: "running", tone: styles.chipRun },
-    { label: "recent idle", section: "recent", tone: "" },
+    { label: "Need you", section: "waiting", tone: styles.chipWarn },
+    { label: "Running", section: "running", tone: styles.chipRun },
+    { label: "Recent", section: "recent", tone: "" },
   ];
 
   return (
@@ -359,7 +328,7 @@ export function MissionControl({
                     type="search"
                     value={query}
                   />
-                  <span className={styles.chips}>
+                  <span className={styles.chips} role="group" aria-label="Show only">
                     {chips.map((chip) => (
                       <button
                         aria-pressed={only === chip.section}
@@ -388,46 +357,32 @@ export function MissionControl({
                 {nothingMatches && <p className={styles.empty}>No chats match.</p>}
 
                 {shown.waiting.length > 0 && (
-                  <Disclosure
-                    count={shown.waiting.length}
-                    label="Needs you"
-                    lead={lead(styles.dotWait)}
-                    onToggle={() => toggle("waiting")}
-                    open={isOpen("waiting")}
-                  >
-                    {shown.waiting.map((session) =>
-                      row(
-                        session,
-                        "waiting",
-                        `${workstreamOf.get(session.sessionId)?.name ?? ""} · ${relativeStamp(session.lastModified)}`,
-                      ),
-                    )}
-                  </Disclosure>
+                  <section>
+                    {label(styles.dotWait, "Needs you", shown.waiting.length)}
+                    <div className={styles.segment}>
+                      {shown.waiting.map((session) =>
+                        row(
+                          session,
+                          "waiting",
+                          `${workstreamOf.get(session.sessionId)?.name ?? ""} · ${relativeStamp(session.lastModified)}`,
+                        ),
+                      )}
+                    </div>
+                  </section>
                 )}
 
                 {shown.running.length > 0 && (
-                  <Disclosure
-                    count={count(shown.running)}
-                    label="Running"
-                    lead={lead(styles.dotRun)}
-                    onToggle={() => toggle("running")}
-                    open={isOpen("running")}
-                  >
+                  <section>
+                    {label(styles.dotRun, "Running", count(shown.running))}
                     {workstreamGroups("running", shown.running)}
-                  </Disclosure>
+                  </section>
                 )}
 
                 {shown.recent.length > 0 && (
-                  <Disclosure
-                    count={count(shown.recent)}
-                    label="Recent · idle"
-                    lead={lead(styles.dotIdle)}
-                    note="last 2 days"
-                    onToggle={() => toggle("recent")}
-                    open={isOpen("recent")}
-                  >
+                  <section>
+                    {label(styles.dotIdle, "Recent · idle", count(shown.recent), "last 2 days")}
                     {workstreamGroups("recent", shown.recent)}
-                  </Disclosure>
+                  </section>
                 )}
               </>
             )}
@@ -435,6 +390,28 @@ export function MissionControl({
           <StatsCard active={!hidden} />
         </div>
       </div>
+      <Menu anchorEl={menu?.anchor} onClose={closeMenu} open={menu !== null}>
+        <MenuItem
+          className={styles.menuItem}
+          onClick={() => {
+            closeMenu();
+            if (menu) onOpenWorkstream(menu.workstream.id);
+          }}
+        >
+          <IconViewKanban />
+          Open board
+        </MenuItem>
+        <MenuItem
+          className={styles.menuItem}
+          onClick={() => {
+            closeMenu();
+            if (menu) onNewChat(menu.workstream.id === GENERAL_ID ? null : menu.workstream.id);
+          }}
+        >
+          <IconPlus />
+          New chat here
+        </MenuItem>
+      </Menu>
     </section>
   );
 }
