@@ -2,6 +2,11 @@
 
 Your Claude Code sessions, in a browser tab.
 
+<picture>
+  <source media="(max-width: 700px)" srcset="docs/tour-tall.webp">
+  <img src="docs/tour-wide.webp" width="100%" alt="A short tour of LAST: the session list, a reply from the browser, a permission prompt, Mission control and the phone layout">
+</picture>
+
 LAST lists every Claude Code session on your machine and lets you keep chatting in any of them. It
 reads the transcripts your terminal already writes and continues the session through the Claude Agent
 SDK, so a reply you send here is waiting for you the next time you run `claude --resume`.
