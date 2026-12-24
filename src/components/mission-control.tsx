@@ -12,6 +12,7 @@ import type { SessionSummary, Workstream } from "@/lib/types";
 
 import { IconChevronRight, IconPlus, IconRefresh, IconViewKanban } from "./icons";
 import styles from "./mission-control.module.css";
+import { StatsCard } from "./stats-card";
 import { ViewHeader } from "./view-header";
 
 const MAX_AGENT_FEEDS = 3;
@@ -431,6 +432,7 @@ export function MissionControl({
               </>
             )}
           </div>
+          <StatsCard active={!hidden} />
         </div>
       </div>
     </section>

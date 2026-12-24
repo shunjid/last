@@ -15,6 +15,7 @@ import type {
   SideQuestionBody,
   StateOp,
   StreamFrame,
+  UsageStats,
 } from "@/lib/types";
 
 const JSON_HEADERS = { "content-type": "application/json" } as const;
@@ -28,6 +29,11 @@ async function unwrap<T>(response: Response): Promise<T> {
 export async function getSessions() {
   const response = await fetch("/api/sessions", { headers: JSON_HEADERS });
   return unwrap<{ sessions: SessionSummary[]; projects: ProjectSummary[] }>(response);
+}
+
+export async function getStats() {
+  const response = await fetch("/api/stats", { headers: JSON_HEADERS });
+  return unwrap<UsageStats>(response);
 }
 
 export async function getSessionDetail(sessionId: string, signal?: AbortSignal) {
