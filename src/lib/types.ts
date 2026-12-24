@@ -248,6 +248,15 @@ export type ServerRun = {
   mode: PermissionMode;
 };
 
+export type PeriodStats = {
+  turns: number;
+  costUsd: number;
+  tokens: number;
+  sessions: number;
+};
+
+export type UsageStats = { today: PeriodStats; week: PeriodStats; month: PeriodStats };
+
 export type ResultStats = {
   isError: boolean;
   errors: string[];

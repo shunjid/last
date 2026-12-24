@@ -12,17 +12,34 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior-y: contain;
+  container-type: inline-size;
   padding: 14px 24px calc(32px + env(safe-area-inset-bottom, 0px));
 }
 
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 720px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 720px) minmax(280px, 420px);
+  align-items: start;
   gap: 32px;
 }
 
 .beside .layout {
   grid-template-columns: minmax(0, 1fr);
+}
+
+.beside .layout > aside {
+  order: -1;
+}
+
+@container (max-width: 860px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .layout > aside {
+    order: -1;
+  }
 }
 
 .list {

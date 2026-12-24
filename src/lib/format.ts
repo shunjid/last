@@ -65,7 +65,8 @@ export function cost(usd: number | null): string {
 export function tokens(count: number | null): string {
   if (count === null) return "";
   if (count < 1000) return `${count}`;
-  return `${(count / 1000).toFixed(1)}k`;
+  if (count < 1_000_000) return `${(count / 1000).toFixed(1)}k`;
+  return `${(count / 1_000_000).toFixed(1)}M`;
 }
 
 export function homeRelative(absolute: string | null, home: string): string {
