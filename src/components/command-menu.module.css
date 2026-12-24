@@ -1,0 +1,123 @@
+.menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: var(--last-z-popover);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--last-border-default);
+  border-radius: var(--last-radius-lg);
+  background: var(--last-surface-high);
+  box-shadow: var(--last-elev-3);
+  overflow: hidden;
+}
+
+.list {
+  max-height: min(320px, 42vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: var(--last-radius-md);
+  cursor: pointer;
+}
+
+.row.active {
+  background: var(--last-state-hover);
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.name {
+  flex: none;
+  font-family: var(--last-font-mono);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--last-fg-default);
+}
+
+.active .name {
+  color: var(--last-fg-accent);
+}
+
+.hit {
+  background: none;
+  color: var(--last-fg-accent);
+  font-weight: 700;
+}
+
+.args,
+.aliases {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--last-font-mono);
+  font-size: 12px;
+  color: var(--last-fg-tertiary);
+}
+
+.aliases {
+  margin-left: auto;
+}
+
+.tag {
+  flex: none;
+  padding: 0 6px;
+  border-radius: var(--last-radius-xs);
+  background: var(--last-bg-secondary-container);
+  color: var(--last-fg-secondary-container);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.description {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  color: var(--last-fg-secondary);
+}
+
+.empty {
+  padding: 10px;
+  font-size: 12.5px;
+  color: var(--last-fg-tertiary);
+}
+
+.foot {
+  padding: 6px 12px;
+  border-top: 1px solid var(--last-border-default);
+  font-size: 11.5px;
+  color: var(--last-fg-tertiary);
+}
+
+.key {
+  font-family: var(--last-font-mono);
+  padding: 1px 6px;
+  border-radius: var(--last-radius-xs);
+  background: var(--last-surface-highest);
+}
+
+@media (pointer: coarse) {
+  .foot {
+    display: none;
+  }
+
+  .row {
+    padding: 10px 12px;
+  }
+}
