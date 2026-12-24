@@ -3,6 +3,7 @@ import { RunOptionsBodySchema } from "@/lib/schemas";
 import { DEFAULT_MODEL } from "@/lib/types";
 import { setStreamMode } from "@/server/permissions";
 import { registries } from "@/server/registries";
+import { isOrphanStream, watchOrphans } from "@/server/turn-processes";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,7 +14,17 @@ export async function POST(request: Request) {
 
   const { effort, model, permissionMode, sessionId, streamId } = body.data;
   const state = registries.streams.get(streamId);
-  if (!state || (sessionId && state.liveSessionId && state.liveSessionId !== sessionId)) {
+  if (!state) {
+    await watchOrphans();
+    if (isOrphanStream(streamId, sessionId)) {
+      return jsonError(
+        409,
+        "this turn started before LAST restarted, so its settings stay as they are",
+      );
+    }
+    return jsonError(404, "no turn is running for that session");
+  }
+  if (sessionId && state.liveSessionId && state.liveSessionId !== sessionId) {
     return jsonError(404, "no turn is running for that session");
   }
 

@@ -144,6 +144,10 @@ function orphanFor(streamId: string, sessionId?: string): Orphan | null {
   return null;
 }
 
+export function isOrphanStream(streamId: string, sessionId?: string): boolean {
+  return orphanFor(streamId, sessionId) !== null;
+}
+
 export function stopOrphan(streamId: string, sessionId?: string): boolean {
   const orphan = orphanFor(streamId, sessionId);
   if (!orphan || !alive(orphan.pid)) return false;
