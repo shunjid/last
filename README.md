@@ -93,7 +93,7 @@ project once, then reload.
   `npm run check-bind` tells you what is still listening on 4123.
 - **"Claude Code … does not support this model".** LAST talks to Claude through the copy of Claude
   Code bundled with `@anthropic-ai/claude-agent-sdk`, not the `claude` on your PATH. The SDK is
-  pinned to 0.3.310, which bundles Claude Code 2.1.310. Newer Claude models need Claude Code
+  pinned to 0.3.358, which bundles Claude Code 2.1.358. Newer Claude models need Claude Code
   2.1.280 or newer, so `claude update` won't fix this error. The SDK version in `package.json` has
   to go up.
 
