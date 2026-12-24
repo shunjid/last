@@ -47,15 +47,15 @@
     "@mui/icons-material": "9.6.0",
     "@mui/material": "9.6.0",
     "@mui/material-nextjs": "9.6.0",
-    "@shikijs/langs": "4.4.3",
+    "@shikijs/langs": "4.8.2",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-markdown": "10.1.0",
     "remark-gfm": "4.0.1",
     "server-only": "0.0.1",
-    "shiki": "4.4.3",
-    "zod": "4.5.4"
+    "shiki": "4.8.2",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "22.20.1",
