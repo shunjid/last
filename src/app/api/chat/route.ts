@@ -25,7 +25,7 @@ import { answersSendNow } from "@/server/send-now";
 import { invalidateCwdAllowlist, resolveChatCwd } from "@/server/sessions";
 import { settingSourcesFor } from "@/server/settings";
 import { applyStateOp, forgetTurn, rememberTurn, workstreamPrompt } from "@/server/state";
-import { spawnTurnProcess } from "@/server/turn-processes";
+import { orphanRun, spawnTurnProcess, watchOrphans } from "@/server/turn-processes";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,6 +47,15 @@ export async function POST(request: Request) {
   }
 
   const { effort, images, model, permissionMode, prompt, sessionId, workstreamId } = body.data;
+  if (sessionId) {
+    await watchOrphans();
+    if (orphanRun(sessionId)) {
+      return Response.json(
+        { error: "this chat is still finishing a turn that started before LAST restarted" },
+        { status: 409 },
+      );
+    }
+  }
   const newInWorkstream = sessionId ? undefined : workstreamId;
   const systemPrompt = await workstreamPrompt(sessionId, newInWorkstream).catch(() => null);
   const cwd = resolved.cwd;
