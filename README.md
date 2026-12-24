@@ -92,6 +92,10 @@ project once, then reload.
   progress in between.
 - **Production-style run:** `npm run build`, then `npm start`. Press Ctrl-C to stop it.
   `npm run check-bind` tells you what is still listening on 4123.
+- **Running turns outlive LAST.** Ctrl-C, a crash or a change to `next.config.ts` stops the server,
+  but each running turn finishes in the background. When LAST is back, that chat shows as running
+  until the turn ends, and Stop ends it. Claude can't ask you for a permission in that turn anymore,
+  so a tool that needs one is denied. Press Stop first if you want a turn to end with LAST.
 - **"Claude Code … does not support this model".** LAST talks to Claude through the copy of Claude
   Code bundled with `@anthropic-ai/claude-agent-sdk`, not the `claude` on your PATH. The SDK is
   pinned to 0.3.358, which bundles Claude Code 2.1.358. Newer Claude models need Claude Code
