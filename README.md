@@ -41,6 +41,7 @@ project once, then reload.
 - **Permission prompts** in the browser: allow once, allow for the session, or deny.
 - **Mission control** shows which chats need your answer and what each sub-agent is doing.
 - **Your Claude Code setup.** MCP servers, plugins, allow list and hooks work as in the terminal.
+- **Slash commands as you type.** `/` lists every command you can run, with what it does.
 - **Queue or send now.** A message typed during a turn waits, or cuts in with Send now.
 - **Side questions with `/btw`**, answered in a drawer without stopping the turn.
 - **Works on a phone.** The sidebar becomes a drawer, and long replies become cards you swipe.
