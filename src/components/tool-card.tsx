@@ -224,7 +224,7 @@ export const ToolCard = memo(function ToolCard({ block }: { block: ToolBlock }) 
                 ? "Still running…"
                 : runsHere
                   ? "Waiting for an answer…"
-                  : "Answer this in the terminal where Claude is running."}
+                  : "This chat is running in another app. Answer it there."}
             </p>
           )}
         </div>
