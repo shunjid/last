@@ -136,6 +136,7 @@ function emit(thread: LiveThread, ops: ThreadOp[]) {
   thread.revision = hub.seq;
   const text = encodeFrame({
     effort: thread.builder.lastEffort,
+    lastStats: thread.builder.lastStats,
     model: thread.builder.lastModel,
     ops,
     revision: thread.revision,
@@ -245,10 +246,14 @@ async function pumpOnce(thread: LiveThread): Promise<"more" | "idle" | "reset"> 
   if (thread.recording) thread.builder.ops = [];
   const wasEffort = thread.builder.lastEffort;
   const wasModel = thread.builder.lastModel;
+  const wasStats = thread.builder.lastStats;
   for (const line of body.split("\n")) feedLine(thread.builder, line);
   const ops = thread.builder.ops;
   thread.builder.ops = null;
-  const shifted = thread.builder.lastEffort !== wasEffort || thread.builder.lastModel !== wasModel;
+  const shifted =
+    thread.builder.lastEffort !== wasEffort ||
+    thread.builder.lastModel !== wasModel ||
+    thread.builder.lastStats !== wasStats;
   if (ops && (ops.length > 0 || shifted)) emit(thread, ops);
   if (thread.recording) pushPulse(thread);
 
@@ -417,6 +422,7 @@ export function snapshotThread(thread: LiveThread) {
   return {
     effort: thread.builder.lastEffort,
     items: view.items,
+    lastStats: thread.builder.lastStats,
     model: thread.builder.lastModel,
     pulse: thread.builder.pulse.snapshot(Date.now()),
     revision: thread.revision,
