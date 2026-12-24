@@ -382,6 +382,11 @@
   text-overflow: ellipsis;
 }
 
+.branch svg {
+  flex: none;
+  font-size: 13px;
+}
+
 .empty {
   padding: 24px 12px;
   text-align: center;
