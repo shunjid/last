@@ -9,6 +9,8 @@ import Image from "next/image";
 import {
   type DragEvent,
   type RefObject,
+  useCallback,
+  useDeferredValue,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -16,13 +18,16 @@ import {
   useState,
 } from "react";
 
+import { commandQuery, isExactCommand, matchCommands } from "@/client/commands";
 import { readDraft, readDraftImages, writeDraft, writeDraftImages } from "@/client/drafts";
 import { type ImageDraft, readImage, toPromptImage } from "@/client/images";
 import { AUTO_EFFORT } from "@/client/prefs";
 import { localId } from "@/client/thread";
 import type { QueuedMessage } from "@/client/use-chat";
+import { useCommands } from "@/client/use-commands";
 import { COARSE_QUERY, useMediaQuery } from "@/client/use-media-query";
 import {
+  type CommandChoice,
   DEFAULT_MODE,
   type EffortLevel,
   MAX_IMAGES,
@@ -32,6 +37,7 @@ import {
   type PromptImage,
 } from "@/lib/types";
 
+import { COMMAND_MENU_ID, CommandMenu, commandOptionId } from "./command-menu";
 import styles from "./composer.module.css";
 import { ComposerSheet } from "./composer-sheet";
 import { IconArrowUp, IconImage, IconImagePlus, IconMoreHoriz, IconXmark } from "./icons";
@@ -84,6 +90,7 @@ function QueuedImages({ count }: { count: number }) {
 
 export function Composer({
   busy,
+  cwd,
   disabled,
   effort,
   effortLevels,
@@ -107,6 +114,7 @@ export function Composer({
   sendingNow,
 }: {
   busy: boolean;
+  cwd: string;
   disabled: boolean;
   effort: string;
   effortLevels: EffortLevel[];
@@ -136,6 +144,9 @@ export function Composer({
   const [dragging, setDragging] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [long, setLong] = useState(false);
+  const [commandsWanted, setCommandsWanted] = useState(false);
+  const [cursor, setCursor] = useState({ index: 0, query: "" });
+  const [dismissed, setDismissed] = useState<string | null>(null);
   if (long && !value) setLong(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const lastScope = useRef(scope);
@@ -150,6 +161,17 @@ export function Composer({
         ? "These images are too large to send together."
         : null;
   const side = sideQuestionIn(value);
+  const query = commandQuery(value);
+  const shownQuery = useDeferredValue(query);
+  const menuOpen = query !== null && dismissed !== value && !disabled;
+  const menuShown = menuOpen && shownQuery !== null;
+  const { commands, status } = useCommands(cwd, commandsWanted || query !== null, menuOpen);
+  const matches = useMemo(
+    () => (shownQuery === null ? [] : matchCommands(commands, shownQuery)),
+    [commands, shownQuery],
+  );
+  const active =
+    cursor.query === shownQuery ? Math.min(cursor.index, Math.max(matches.length - 1, 0)) : 0;
   const sideBlocked =
     side === null || onSideQuestion
       ? null
@@ -233,6 +255,27 @@ export function Composer({
     if (wasBusy.current && !busy && !disabled && !coarse && !typing) fieldRef.current?.focus();
     wasBusy.current = busy;
   }, [busy, coarse, disabled, fieldRef]);
+
+  const pickCommand = useCallback(
+    (command: CommandChoice) => {
+      setValue(`/${command.name} `);
+      setDismissed(null);
+      fieldRef.current?.focus();
+    },
+    [fieldRef],
+  );
+
+  const hoverCommand = useCallback(
+    (index: number) => {
+      if (shownQuery !== null) setCursor({ index, query: shownQuery });
+    },
+    [shownQuery],
+  );
+
+  function moveCursor(step: number) {
+    if (shownQuery === null || matches.length === 0) return;
+    setCursor({ index: (active + step + matches.length) % matches.length, query: shownQuery });
+  }
 
   function submit(now: boolean) {
     if (!canSend) return;
@@ -347,6 +390,15 @@ export function Composer({
           void attach([...event.dataTransfer.files]);
         }}
       >
+        {menuShown && (
+          <CommandMenu
+            active={active}
+            commands={matches}
+            onHover={hoverCommand}
+            onPick={pickCommand}
+            status={status}
+          />
+        )}
         {(images.length > 0 || reading > 0 || notice) && (
           <div className={styles.attachments}>
             {images.map((image, index) => (
@@ -386,6 +438,11 @@ export function Composer({
         )}
 
         <textarea
+          aria-activedescendant={
+            menuShown && matches.length > 0 ? commandOptionId(active) : undefined
+          }
+          aria-autocomplete="list"
+          aria-controls={menuShown ? COMMAND_MENU_ID : undefined}
           aria-label="Message"
           className={styles.field}
           id="composer-message"
@@ -400,8 +457,37 @@ export function Composer({
             event.preventDefault();
             void attach(files);
           }}
+          onFocus={() => setCommandsWanted(true)}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing) return;
+            if (menuOpen) {
+              const plain = !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey;
+              if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                event.preventDefault();
+                moveCursor(event.key === "ArrowDown" ? 1 : -1);
+                return;
+              }
+              if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                setDismissed(value);
+                return;
+              }
+              const picked =
+                shownQuery === query
+                  ? matches[active]?.command
+                  : matchCommands(commands, query ?? "")[0]?.command;
+              if (
+                plain &&
+                picked &&
+                (event.key === "Tab" ||
+                  (event.key === "Enter" && !isExactCommand(picked, query ?? "")))
+              ) {
+                event.preventDefault();
+                pickCommand(picked);
+                return;
+              }
+            }
             const modifier = event.metaKey || event.ctrlKey;
             const enter = event.key === "Enter";
             const now =
