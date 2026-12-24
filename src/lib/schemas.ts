@@ -203,6 +203,18 @@ export const CommandsFileSchema = z.record(
   }),
 );
 
+export const TurnsFileSchema = z.record(
+  z.string(),
+  z.object({
+    command: z.string(),
+    mode: PermissionModeSchema,
+    owner: z.number().int(),
+    pid: z.number().int().positive(),
+    startedAt: z.number(),
+    streamId: z.string(),
+  }),
+);
+
 export const StoredStateSchema = z.object({
   assignments: z.record(z.string(), z.string()).catch({}),
   done: z.array(z.string()).catch([]),

@@ -10,9 +10,17 @@ import {
   DraftsFileSchema,
   SideFileSchema,
   StoredStateSchema,
+  TurnsFileSchema,
 } from "@/lib/schemas";
 import { EMPTY_STATE, reduceState } from "@/lib/shared-state";
-import type { CommandChoice, DraftEntry, SharedState, SideQuestion, StateOp } from "@/lib/types";
+import type {
+  CommandChoice,
+  DraftEntry,
+  PermissionMode,
+  SharedState,
+  SideQuestion,
+  StateOp,
+} from "@/lib/types";
 
 const DRAFT_LIMIT = 40;
 const DRAFT_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1_000;
@@ -25,6 +33,15 @@ type Drafts = Record<string, DraftEntry>;
 type Side = Record<string, SideQuestion[]>;
 type StoredCommands = { at: number; commands: CommandChoice[] };
 type Commands = Record<string, StoredCommands>;
+export type StoredTurn = {
+  command: string;
+  mode: PermissionMode;
+  owner: number;
+  pid: number;
+  startedAt: number;
+  streamId: string;
+};
+type Turns = Record<string, StoredTurn>;
 
 type Doc<T> = {
   name: string;
@@ -38,6 +55,7 @@ type Store = {
   drafts: Doc<Drafts>;
   side: Doc<Side>;
   commands: Doc<Commands>;
+  turns: Doc<Turns>;
   queue: Promise<unknown>;
   listeners: Set<(state: SharedState) => void>;
   draftListeners: Set<(scope: string, text: string) => void>;
@@ -63,7 +81,10 @@ const store: Store =
     side: doc("side.json"),
     sideListeners: new Set(),
     state: doc("state.json"),
+    turns: doc("turns.json"),
   });
+
+store.turns ??= doc("turns.json");
 
 export function stateDir() {
   return process.env.LAST_STATE_DIR || path.join(os.homedir(), ".last");
@@ -158,6 +179,7 @@ const readDraftDoc = () => current<Drafts>(store.drafts, DraftsFileSchema.parse,
 const readSideDoc = () => current<Side>(store.side, parseSide, () => ({}));
 const readCommandDoc = () =>
   current<Commands>(store.commands, CommandsFileSchema.parse, () => ({}));
+const readTurnDoc = () => current<Turns>(store.turns, TurnsFileSchema.parse, () => ({}));
 
 async function persist<T>(target: Doc<T>, next: T) {
   const dir = stateDir();
@@ -222,6 +244,26 @@ export function storeCommands(cwd: string, entry: StoredCommands): Promise<void>
     const keys = Object.keys(stored);
     for (const key of keys.slice(0, Math.max(0, keys.length - COMMAND_FOLDERS))) delete stored[key];
     await persist(store.commands, stored);
+  });
+}
+
+export function readTurns(): Promise<Turns> {
+  return readTurnDoc();
+}
+
+export function rememberTurn(sessionId: string, turn: StoredTurn): Promise<void> {
+  return serial(async () => {
+    await persist(store.turns, { ...(await readTurnDoc()), [sessionId]: turn });
+  });
+}
+
+export function forgetTurn(sessionId: string, pid: number): Promise<void> {
+  return serial(async () => {
+    const turns = await readTurnDoc();
+    if (turns[sessionId]?.pid !== pid) return;
+    const rest = { ...turns };
+    delete rest[sessionId];
+    await persist(store.turns, rest);
   });
 }
 
