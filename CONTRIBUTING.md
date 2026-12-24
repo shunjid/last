@@ -123,8 +123,9 @@ time. It caches them afterwards.
 
 The fallback stacks are set once, on each font's `fallback` option in `src/app/layout.tsx`, so
 `--font-sans` and `--font-mono` carry the whole stack and `globals.css` and `theme.ts` only alias
-them. Next has no fallback metrics for either face, so without an explicit `fallback` it prints a
-warning on every compile and builds no fallback face anyway.
+them. Next has no fallback metrics for either face, so both fonts also set
+`adjustFontFallback: false`. Without it, Next looks for those metrics on every compile, prints a
+warning each time, and still builds no fallback face.
 
 ## Network surface
 

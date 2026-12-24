@@ -11,12 +11,14 @@ import "./globals.css";
 
 const sans = Google_Sans({
   display: "swap",
+  adjustFontFallback: false,
   fallback: ["system-ui", "-apple-system", "Segoe UI", "sans-serif"],
   subsets: ["latin"],
   variable: "--font-sans",
 });
 const mono = Google_Sans_Code({
   display: "swap",
+  adjustFontFallback: false,
   fallback: ["ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
   subsets: ["latin"],
   variable: "--font-mono",
