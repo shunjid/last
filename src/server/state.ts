@@ -5,18 +5,26 @@ import { mkdir, open, readFile, rename, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { DraftsFileSchema, SideFileSchema, StoredStateSchema } from "@/lib/schemas";
+import {
+  CommandsFileSchema,
+  DraftsFileSchema,
+  SideFileSchema,
+  StoredStateSchema,
+} from "@/lib/schemas";
 import { EMPTY_STATE, reduceState } from "@/lib/shared-state";
-import type { DraftEntry, SharedState, SideQuestion, StateOp } from "@/lib/types";
+import type { CommandChoice, DraftEntry, SharedState, SideQuestion, StateOp } from "@/lib/types";
 
 const DRAFT_LIMIT = 40;
 const DRAFT_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1_000;
 const SIDE_SESSIONS = 30;
 const SIDE_ITEMS = 40;
+const COMMAND_FOLDERS = 20;
 const RESTARTED = "LAST restarted before Claude answered. Ask it again.";
 
 type Drafts = Record<string, DraftEntry>;
 type Side = Record<string, SideQuestion[]>;
+type StoredCommands = { at: number; commands: CommandChoice[] };
+type Commands = Record<string, StoredCommands>;
 
 type Doc<T> = {
   name: string;
@@ -29,6 +37,7 @@ type Store = {
   state: Doc<SharedState>;
   drafts: Doc<Drafts>;
   side: Doc<Side>;
+  commands: Doc<Commands>;
   queue: Promise<unknown>;
   listeners: Set<(state: SharedState) => void>;
   draftListeners: Set<(scope: string, text: string) => void>;
@@ -46,6 +55,7 @@ function doc<T>(name: string): Doc<T> {
 const store: Store =
   globalThis.__lastStateStore__ ??
   (globalThis.__lastStateStore__ = {
+    commands: doc("commands.json"),
     draftListeners: new Set(),
     drafts: doc("drafts.json"),
     listeners: new Set(),
@@ -146,6 +156,8 @@ function notifyState(state: SharedState) {
 const readState = () => current(store.state, parseState, freshState, notifyState);
 const readDraftDoc = () => current<Drafts>(store.drafts, DraftsFileSchema.parse, () => ({}));
 const readSideDoc = () => current<Side>(store.side, parseSide, () => ({}));
+const readCommandDoc = () =>
+  current<Commands>(store.commands, CommandsFileSchema.parse, () => ({}));
 
 async function persist<T>(target: Doc<T>, next: T) {
   const dir = stateDir();
@@ -195,6 +207,21 @@ export function applyStateOp(op: StateOp): Promise<SharedState> {
     await persist(store.state, next);
     notifyState(next);
     return next;
+  });
+}
+
+export async function readStoredCommands(cwd: string): Promise<StoredCommands | null> {
+  return (await readCommandDoc())[cwd] ?? null;
+}
+
+export function storeCommands(cwd: string, entry: StoredCommands): Promise<void> {
+  return serial(async () => {
+    const stored = { ...(await readCommandDoc()) };
+    delete stored[cwd];
+    stored[cwd] = entry;
+    const keys = Object.keys(stored);
+    for (const key of keys.slice(0, Math.max(0, keys.length - COMMAND_FOLDERS))) delete stored[key];
+    await persist(store.commands, stored);
   });
 }
 

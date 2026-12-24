@@ -4,6 +4,7 @@ import { query, type SlashCommand } from "@anthropic-ai/claude-agent-sdk";
 
 import type { CommandChoice } from "@/lib/types";
 import { settingSourcesFor } from "@/server/settings";
+import { readStoredCommands, storeCommands } from "@/server/state";
 
 const TTL_MS = 10 * 60 * 1000;
 const FAILURE_TTL_MS = 10 * 1000;
@@ -81,7 +82,11 @@ function remember(cwd: string, entry: Entry) {
 function refresh(cwd: string, entry: Entry): Promise<CommandChoice[] | null> {
   entry.inFlight = probe(cwd)
     .then((commands) => {
-      remember(cwd, { at: Date.now(), commands, failedAt: null, inFlight: null });
+      const at = Date.now();
+      remember(cwd, { at, commands, failedAt: null, inFlight: null });
+      storeCommands(cwd, { at, commands }).catch((error: unknown) => {
+        console.error("[last:commands]", error);
+      });
       return commands;
     })
     .catch((error: unknown) => {
@@ -93,16 +98,24 @@ function refresh(cwd: string, entry: Entry): Promise<CommandChoice[] | null> {
   return entry.inFlight;
 }
 
-function entryFor(cwd: string): Entry {
+async function entryFor(cwd: string): Promise<Entry> {
   const known = catalog.get(cwd);
   if (known) return known;
-  const entry: Entry = { at: 0, commands: null, failedAt: null, inFlight: null };
+  const stored = await readStoredCommands(cwd).catch(() => null);
+  const raced = catalog.get(cwd);
+  if (raced) return raced;
+  const entry: Entry = {
+    at: stored?.at ?? 0,
+    commands: stored?.commands ?? null,
+    failedAt: null,
+    inFlight: null,
+  };
   remember(cwd, entry);
   return entry;
 }
 
 export async function listCommands(cwd: string): Promise<CommandChoice[] | null> {
-  const entry = entryFor(cwd);
+  const entry = await entryFor(cwd);
   const cooling = entry.failedAt !== null && Date.now() - entry.failedAt < FAILURE_TTL_MS;
   if (entry.commands) {
     if (!entry.inFlight && !cooling && Date.now() - entry.at >= TTL_MS) void refresh(cwd, entry);

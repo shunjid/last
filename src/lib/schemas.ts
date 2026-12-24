@@ -187,6 +187,22 @@ export const DraftsFileSchema = z.record(
   z.object({ at: z.number(), text: z.string() }),
 );
 
+export const CommandsFileSchema = z.record(
+  z.string(),
+  z.object({
+    at: z.number(),
+    commands: z.array(
+      z.object({
+        aliases: z.array(z.string()),
+        argumentHint: z.string(),
+        description: z.string(),
+        name: z.string(),
+        source: z.enum(["claude", "custom", "last"]),
+      }),
+    ),
+  }),
+);
+
 export const StoredStateSchema = z.object({
   assignments: z.record(z.string(), z.string()).catch({}),
   done: z.array(z.string()).catch([]),
