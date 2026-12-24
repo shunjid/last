@@ -23,7 +23,7 @@ import {
   IconBell,
   IconBellOff,
   IconChevronRight,
-  IconCodeBranch,
+  IconFolder,
   IconLayerGroup,
   IconMoreHoriz,
   IconPlus,
@@ -208,7 +208,13 @@ export function Sidebar({
                 {running ? "working now" : relativeStamp(session.lastModified)}
               </span>
             )}
-            {workstream ? (
+            {session.cwd && (
+              <span className={styles.branch}>
+                <IconFolder />
+                {truncateMiddle(session.project, 22)}
+              </span>
+            )}
+            {workstream && (
               <span className={styles.branch}>
                 <span
                   aria-hidden
@@ -217,13 +223,6 @@ export function Sidebar({
                 />
                 {truncateMiddle(workstream.name, 26)}
               </span>
-            ) : (
-              session.gitBranch && (
-                <span className={styles.branch}>
-                  <IconCodeBranch />
-                  {truncateMiddle(session.gitBranch, 22)}
-                </span>
-              )
             )}
           </span>
         </button>
