@@ -60,6 +60,7 @@
 .tile {
   display: flex;
   flex-direction: column-reverse;
+  container-type: inline-size;
   padding: 12px 14px;
   border-radius: var(--last-radius-lg);
   background: var(--last-surface-high);
@@ -77,10 +78,10 @@
 
 .value {
   margin: 0;
-  overflow-wrap: anywhere;
-  font-size: 28px;
+  white-space: nowrap;
+  font-size: min(28px, calc(100cqi / (var(--chars) * 0.65)));
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 34px;
   font-variant-numeric: tabular-nums;
 }
 
