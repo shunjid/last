@@ -134,3 +134,23 @@ export function orphanRun(sessionId: string): ServerRun | null {
 export function currentRun(sessionId: string): ServerRun | null {
   return serverRun(sessionId) ?? orphanRun(sessionId);
 }
+
+function orphanFor(streamId: string, sessionId?: string): Orphan | null {
+  for (const [id, orphan] of watch.orphans) {
+    if (orphan.run.streamId !== streamId) continue;
+    if (sessionId && sessionId !== id) return null;
+    return orphan;
+  }
+  return null;
+}
+
+export function stopOrphan(streamId: string, sessionId?: string): boolean {
+  const orphan = orphanFor(streamId, sessionId);
+  if (!orphan || !alive(orphan.pid)) return false;
+  try {
+    process.kill(orphan.pid, "SIGINT");
+    return true;
+  } catch {
+    return false;
+  }
+}
