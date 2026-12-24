@@ -57,6 +57,10 @@ other than the loopback address turns it into a remote shell.
 `typecheck` runs `typegen` first because the app uses Next's generated route types, which live in the
 gitignored `.next` directory. A fresh clone has to generate them before `tsc` can pass.
 
+`dev`, `build` and `start` set `NEXT_TELEMETRY_DISABLED=1`. Without it, Next.js sends anonymous usage
+data to its own telemetry service. LAST promises no telemetry, so keep it on any new script that
+runs `next dev`, `next build` or `next start`.
+
 `npm install` runs one postinstall script: `unrs-resolver`, a dev-only transitive dependency of
 `eslint-config-next`.
 
