@@ -32,6 +32,14 @@ export type ModelChoice = {
   effortLevels: EffortLevel[];
 };
 
+export type CommandChoice = {
+  name: string;
+  description: string;
+  argumentHint: string;
+  aliases: string[];
+  source: "claude" | "custom" | "last";
+};
+
 export type SessionSummary = {
   sessionId: string;
   title: string;
