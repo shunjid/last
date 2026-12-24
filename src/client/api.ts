@@ -1,6 +1,7 @@
 import type {
   AgentThread,
   ChatRequestBody,
+  CommandChoice,
   ModelChoice,
   PermissionDecisionBody,
   ProjectSummary,
@@ -45,6 +46,14 @@ export async function getAgentThread(sessionId: string, agentId: string, signal?
 export async function getModels(signal?: AbortSignal) {
   const response = await fetch("/api/models", { headers: JSON_HEADERS, signal });
   return unwrap<{ models: ModelChoice[] }>(response);
+}
+
+export async function getCommands(cwd: string, signal?: AbortSignal) {
+  const response = await fetch(`/api/commands?cwd=${encodeURIComponent(cwd)}`, {
+    headers: JSON_HEADERS,
+    signal,
+  });
+  return unwrap<{ commands: CommandChoice[] }>(response);
 }
 
 export async function sendPermission(body: PermissionDecisionBody) {
