@@ -29,16 +29,17 @@ project once, then reload.
 > not port-forward or tunnel port 4123. Check whether your editor forwards ports for you.
 
 > [!IMPORTANT]
-> The default permission mode, Auto, lets Anthropic's classifier approve calls it's confident
-> about without asking you. Switch to Ask before changes to see everything first.
+> The default permission mode, Auto-approve safe actions, lets Anthropic's classifier approve calls
+> it's confident about without asking you. Switch to Ask before changes to see everything first.
 
 ## What you get
 
-- **Every session in one list**, grouped by project, with git branch and relative time.
+- **Every session in one place**, grouped into workstreams, with git branch and last activity.
 - **The whole conversation:** Markdown, code, tool calls and thinking, as the terminal showed them.
 - **Reply from the browser.** The turn goes into the same transcript file your terminal uses.
 - **Live.** Keep working in the terminal, and the open page follows along.
 - **Permission prompts** in the browser: allow once, allow for the session, or deny.
+- **Mission control** shows which chats need your answer and what each sub-agent is doing.
 - **Your Claude Code setup.** MCP servers, plugins, allow list and hooks work as in the terminal.
 - **Queue or send now.** A message typed during a turn waits, or cuts in with Send now.
 - **Side questions with `/btw`**, answered in a drawer without stopping the turn.
@@ -49,15 +50,15 @@ project once, then reload.
 <details>
 <summary>Feature details</summary>
 
-- **Session list.** Groups are collapsible and start collapsed. A Recent shortcut keeps the latest
-  few on top, and a project header opens that group's full session list in a modal.
+- **Finding sessions.** `⌘K`, or Browse by project in the sidebar, finds any session by title or
+  project.
 - **Streaming replies** with token count, cost and duration for every turn.
 - **Clarifying questions.** When Claude asks a multiple-choice question, it opens as a dialog with
   each option's explanation next to it.
-- **Permission modes**, in the composer: Ask before changes, Auto-accept edits, Plan only, Auto
-  (the default, as in Claude Code: Anthropic's own classifier approves or denies routine calls, and
-  anything it isn't sure about still asks you), and Bypass permissions (the CLI's
-  `--dangerously-skip-permissions`: nothing asks).
+- **Permission modes**, in the composer: Ask before changes, Auto-accept edits, Plan only,
+  Auto-approve safe actions (the default, as in Claude Code: Anthropic's own classifier approves or
+  denies routine calls, and anything it isn't sure about still asks you), and Bypass permissions
+  (the CLI's `--dangerously-skip-permissions`: nothing asks).
 - **Send now** cuts in like `ctrl+x ctrl+s` in the terminal: Claude stops what it's doing and
   answers the message straight away, keeping everything it had already done. `⌘J` or `⌘⇧↵` sends
   what you typed that way without queueing it first.
@@ -76,9 +77,9 @@ project once, then reload.
 <summary>Permissions, settings and troubleshooting</summary>
 
 - **Permissions.** In Ask before changes, Auto-accept edits and Plan only, every tool call asks you
-  first unless your Claude Code allow list already permits it. In Auto mode, a call the classifier
-  is confident should be denied just shows up as a warning after the fact. Only the calls it isn't
-  sure about still reach you.
+  first unless your Claude Code allow list already permits it. In Auto-approve safe actions, a call
+  the classifier is confident should be denied just shows up as a warning after the fact. Only the
+  calls it isn't sure about still reach you.
 - **Settings.** Your user settings always load. A folder's own settings and its `CLAUDE.md` load
   only if you have accepted Claude Code's trust prompt for that folder or a folder above it. LAST
   never shows that prompt itself, so run `claude` in a folder once to trust it. Set
