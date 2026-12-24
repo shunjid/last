@@ -297,7 +297,7 @@ function snapshot(entry: Entry) {
     mode: remote ? remote.mode : isBusy(entry) ? (run?.mode ?? null) : null,
     phase: run?.phase ?? "idle",
     questionAsks: remote ? remote.questionAsks : (run?.questionAsks ?? []),
-    stats: run?.stats ?? null,
+    stats: run?.stats ?? entry.detail?.lastStats ?? null,
     status: run?.status ?? null,
     truncated: entry.truncated,
   };
@@ -411,11 +411,13 @@ export function applyLive(entry: Entry, frame: LiveFrame) {
     detail &&
     (detail.totalTurns !== frame.totalTurns ||
       detail.effort !== frame.effort ||
+      detail.lastStats?.costUsd !== frame.lastStats?.costUsd ||
       detail.model !== frame.model);
   if (detail && stale) {
     entry.detail = {
       ...detail,
       effort: frame.effort,
+      lastStats: frame.lastStats,
       model: frame.model,
       totalTurns: frame.totalTurns,
     };

@@ -153,6 +153,7 @@ export type SessionDetail = {
   effort: EffortLevel | null;
   model: string | null;
   pulse: SessionPulse | null;
+  lastStats: ResultStats | null;
   agents: AgentSummary[];
 };
 
@@ -199,6 +200,7 @@ export type LiveFrame =
       truncated: boolean;
       effort: EffortLevel | null;
       model: string | null;
+      lastStats: ResultStats | null;
     }
   | { t: "resync"; reason: string }
   | { t: "pulse"; sessionId: string; pulse: SessionPulse | null }

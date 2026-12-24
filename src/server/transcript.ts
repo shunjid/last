@@ -9,6 +9,7 @@ import { EFFORT_LEVELS, MAX_THREAD_ITEMS } from "@/lib/types";
 import type {
   Block,
   EffortLevel,
+  ResultStats,
   TaskNotice,
   TaskUsage,
   ThreadItem,
@@ -57,6 +58,16 @@ type RawEntry = {
   promptSource?: string | null;
   queueTranscriptOnly?: boolean;
   toolUseResult?: unknown;
+  totalCostUSD?: number;
+  modelUsage?: Record<
+    string,
+    {
+      inputTokens?: number;
+      outputTokens?: number;
+      cacheReadInputTokens?: number;
+      costUSD?: number;
+    }
+  >;
   message?: {
     role?: string;
     model?: string;
@@ -190,6 +201,24 @@ export function classifyUserText(text: string): UserTextClass {
   return { kind: "content" };
 }
 
+function costStats(entry: RawEntry): ResultStats {
+  const main = Object.values(entry.modelUsage ?? {}).sort(
+    (a, b) => (b.costUSD ?? 0) - (a.costUSD ?? 0),
+  )[0];
+  return {
+    cacheReadTokens: main?.cacheReadInputTokens ?? null,
+    contextWindow: null,
+    costUsd: entry.totalCostUSD ?? 0,
+    durationMs: 0,
+    errors: [],
+    inputTokens: main?.inputTokens ?? null,
+    isError: false,
+    numTurns: 0,
+    outputTokens: main?.outputTokens ?? null,
+    provider: null,
+  };
+}
+
 type ParsedContent = {
   blocks: Block[];
   toolResults: Array<{ id: string; result: ToolResult }>;
@@ -295,6 +324,7 @@ export class ThreadBuilder {
   totalTurns = 0;
   lastEffort: EffortLevel | null = null;
   lastModel: string | null = null;
+  lastStats: ResultStats | null = null;
   private run: Turn | null = null;
   private tools = new Map<string, ToolSite>();
   private counter = 0;
@@ -433,6 +463,11 @@ export function feedLine(builder: ThreadBuilder, line: string) {
 
   if (entry.isMeta === true) return;
 
+  if (entry.type === "cost-state") {
+    builder.lastStats = costStats(entry);
+    return;
+  }
+
   const at = entry.timestamp ? Date.parse(entry.timestamp) : Number.NaN;
   if (!Number.isNaN(at) && entry.isSidechain !== true) builder.pulse.touch(at);
 
@@ -505,6 +540,7 @@ export function feedLine(builder: ThreadBuilder, line: string) {
     entry.toolUseResult === undefined &&
     entry.isSidechain !== true &&
     entry.isCompactSummary !== true;
+  if (prompted) builder.lastStats = null;
   if (prompted && !Number.isNaN(at)) builder.pulse.begin(at);
 
   const task = parsed.classes.find((item) => item.kind === "task");
