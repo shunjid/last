@@ -32,6 +32,32 @@ project once, then reload.
 > The default permission mode, Auto-approve safe actions, lets Anthropic's classifier approve calls
 > it's confident about without asking you. Switch to Ask before changes to see everything first.
 
+## Recommended setup (macOS)
+
+To keep LAST running at `http://last.localhost`, with [pm2](https://pm2.keymetrics.io) as the process
+manager and [Caddy](https://caddyserver.com) in front of it, run this once. You need
+[Homebrew](https://brew.sh) and Node.js.
+
+```bash
+./scripts/setup.sh
+```
+
+It installs Caddy and pm2 if they are missing, adds a loopback-only `last.localhost` site to your
+Caddyfile, creates `~/bin/last-init`, and adds a login agent that runs it. It asks for `sudo` if
+Caddy is not running yet, because Caddy listens on port 80.
+
+After pulling changes, run `~/bin/last-init`. It reinstalls and rebuilds only what is out of date,
+then restarts LAST. It does the same at every login.
+
+- LAST gets the `env` block of `~/.claude/settings.json`, so provider settings such as Vertex or
+  Bedrock work. pm2 saves that environment under `~/.pm2`, which the script makes readable by you
+  only.
+- Run `setup.sh` again if you move the repository or switch Node.js versions.
+- Logs: `/tmp/last-init.log` for the login run, `pm2 logs last` for the app.
+- To undo it: `pm2 delete last && pm2 save`, delete `~/bin/last-init` and
+  `~/Library/LaunchAgents/com.last.init.plist`, and remove the `# BEGIN last` block from the
+  Caddyfile.
+
 ## What you get
 
 - **Every session in one place**, grouped into workstreams, with git branch and last activity.
