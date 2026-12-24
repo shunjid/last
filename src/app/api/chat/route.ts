@@ -24,7 +24,8 @@ import { FrameMapper } from "@/server/sdk-frames";
 import { answersSendNow } from "@/server/send-now";
 import { invalidateCwdAllowlist, resolveChatCwd } from "@/server/sessions";
 import { settingSourcesFor } from "@/server/settings";
-import { applyStateOp, workstreamPrompt } from "@/server/state";
+import { applyStateOp, forgetTurn, rememberTurn, workstreamPrompt } from "@/server/state";
+import { spawnTurnProcess } from "@/server/turn-processes";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,6 +34,8 @@ export const maxDuration = 3600;
 
 const encoder = new TextEncoder();
 const HEARTBEAT_MS = 15_000;
+
+type TurnProcess = { command: string; pid: number; startedAt: number };
 
 export async function POST(request: Request) {
   const body = await readJson(request, ChatBodySchema, MAX_CHAT_BODY_CHARS);
@@ -62,6 +65,7 @@ export async function POST(request: Request) {
       let closed = false;
       let liveSessionId: string | null = sessionId ?? null;
       const mapper = new FrameMapper();
+      const spawned: { turn: TurnProcess | null } = { turn: null };
 
       const close = () => {
         if (closed) return;
@@ -120,6 +124,13 @@ export async function POST(request: Request) {
         includePartialMessages: true,
         permissionMode,
         settingSources,
+        spawnClaudeCodeProcess: (spawnOptions) => {
+          const child = spawnTurnProcess(spawnOptions);
+          if (child.pid) {
+            spawned.turn = { command: spawnOptions.command, pid: child.pid, startedAt: Date.now() };
+          }
+          return child;
+        },
         stderr: () => undefined,
         ...(useModel ? { model: useModel } : {}),
         ...(useEffort ? { effort: useEffort } : {}),
@@ -149,6 +160,14 @@ export async function POST(request: Request) {
                 state.liveSessionId = frame.sessionId;
                 registerQuery(frame.sessionId, runner);
                 announceRun(frame.sessionId);
+                if (spawned.turn) {
+                  void rememberTurn(frame.sessionId, {
+                    ...spawned.turn,
+                    mode: state.mode,
+                    owner: process.pid,
+                    streamId: state.streamId,
+                  }).catch((error: unknown) => console.error("[last:turns]", error));
+                }
                 if (newInWorkstream) {
                   void applyStateOp({
                     op: "assign",
@@ -179,6 +198,11 @@ export async function POST(request: Request) {
         send({ t: "done" });
         closeStream(state.streamId, "The turn ended");
         if (liveSessionId) unregisterQuery(liveSessionId, state.runner ?? undefined);
+        if (liveSessionId && spawned.turn) {
+          void forgetTurn(liveSessionId, spawned.turn.pid).catch((error: unknown) =>
+            console.error("[last:turns]", error),
+          );
+        }
         releaseRun();
         close();
       }
