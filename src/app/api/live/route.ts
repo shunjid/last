@@ -1,7 +1,8 @@
 import { jsonError } from "@/lib/http";
 import { SessionIdSchema } from "@/lib/schemas";
 import { attachList, attachThread, encodeFrame, type LiveSink } from "@/server/live";
-import { serverRun, watchRun } from "@/server/run-watch";
+import { watchRun } from "@/server/run-watch";
+import { currentRun, watchOrphans } from "@/server/turn-processes";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -80,8 +81,10 @@ export async function GET(request: Request) {
         detachThread = detach;
 
         const id = sessionId;
-        const announce = () => sink(encodeFrame({ run: serverRun(id), t: "run" }));
+        const announce = () => sink(encodeFrame({ run: currentRun(id), t: "run" }));
         detachRun = watchRun(id, announce);
+        await watchOrphans();
+        if (closed) return;
         announce();
       }
 

@@ -7,6 +7,7 @@ import type { SessionSummary } from "@/lib/types";
 import { registries } from "./registries";
 import { waitingSessions } from "./run-watch";
 import { findTranscriptFile } from "./transcript";
+import { orphanRun, watchOrphans } from "./turn-processes";
 
 const WINDOW_MS = 30 * 60 * 1_000;
 const TAIL_BYTES = 96 * 1_024;
@@ -249,10 +250,11 @@ export async function markRunning(sessions: SessionSummary[]): Promise<void> {
   const cutoff = Date.now() - WINDOW_MS;
   const pending: SessionSummary[] = [];
   const waiting = waitingSessions();
+  await watchOrphans();
 
   for (const session of sessions) {
     if (waiting.has(session.sessionId)) session.waiting = true;
-    if (registries.queries.has(session.sessionId)) {
+    if (registries.queries.has(session.sessionId) || orphanRun(session.sessionId)) {
       session.running = true;
       continue;
     }
