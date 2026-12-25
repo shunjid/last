@@ -92,10 +92,16 @@
 }
 
 .question {
+  align-self: flex-end;
+  max-width: 82%;
   margin: 0;
+  padding: 10px 16px;
+  border-radius: var(--last-radius-xl);
+  border-bottom-right-radius: var(--last-radius-xs);
+  background: var(--last-bg-primary-container);
+  color: var(--last-fg-primary-container);
   font-size: 14px;
-  font-weight: 500;
-  line-height: 1.5;
+  line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
