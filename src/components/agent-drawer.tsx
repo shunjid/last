@@ -395,7 +395,7 @@ export function AgentDrawer({
             </div>
           </>
         )}
-        <span className={styles.spacer} />
+        {agentId && <span className={styles.spacer} />}
         {!agentId && (
           <div aria-label="View" className={styles.seg} role="tablist">
             <button

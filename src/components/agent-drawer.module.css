@@ -340,6 +340,21 @@
   outline-offset: -2px;
 }
 
+@media (max-width: 600px) {
+  .head {
+    flex-wrap: wrap;
+  }
+
+  .seg {
+    flex: 0 0 100%;
+    order: 1;
+  }
+
+  .seg button {
+    flex: 1;
+  }
+}
+
 .agentHead {
   display: flex;
   flex: none;
