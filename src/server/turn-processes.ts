@@ -14,6 +14,7 @@ const execFileAsync = promisify(execFile);
 
 const CHECK_MS = 2_000;
 const START_SLACK_MS = 60_000;
+const KILL_AFTER_MS = 5_000;
 
 type Orphan = { pid: number; run: ServerRun };
 
@@ -165,11 +166,21 @@ export function isOrphanStream(streamId: string, sessionId?: string): boolean {
   return orphanFor(streamId, sessionId) !== null;
 }
 
+function killOrphan(streamId: string, pid: number) {
+  if (orphanFor(streamId)?.pid !== pid || !alive(pid)) return;
+  try {
+    process.kill(-pid, "SIGKILL");
+  } catch (error) {
+    console.error("[last:turns]", error);
+  }
+}
+
 export function stopOrphan(streamId: string, sessionId?: string): boolean {
   const orphan = orphanFor(streamId, sessionId);
   if (!orphan || !alive(orphan.pid)) return false;
   try {
     process.kill(orphan.pid, "SIGINT");
+    setTimeout(() => killOrphan(streamId, orphan.pid), KILL_AFTER_MS).unref?.();
     return true;
   } catch {
     return false;

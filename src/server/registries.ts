@@ -4,6 +4,8 @@ import type { PermissionResult, Query } from "@anthropic-ai/claude-agent-sdk";
 
 import type { ImageMediaType, PermissionMode, StreamFrame } from "@/lib/types";
 
+import type { TurnInput } from "./turn-input";
+
 export type AskFrame = Extract<StreamFrame, { t: "permission" | "question" }>;
 
 export type PendingPermission = {
@@ -27,6 +29,7 @@ export type StreamState = {
   runner: Query | null;
   sendNow: { images: ImageMediaType[]; text: string; uuid: string } | null;
   stopped: boolean;
+  turn: TurnInput | null;
 };
 
 type Registries = {

@@ -681,9 +681,9 @@ export function stop(entry: Entry) {
   const remote = isBusy(entry) ? null : entry.serverRun;
   entry.stopped = true;
   entry.sendingNow = null;
-  entry.controller?.abort();
-  setQueue(entry, []);
   const run = entry.run;
+  if (run?.streamId) entry.controller?.abort();
+  setQueue(entry, []);
   if (remote) void interruptSession(entry.sessionId, remote.streamId).catch(() => undefined);
   else if (run) interruptRun(entry, run);
 }

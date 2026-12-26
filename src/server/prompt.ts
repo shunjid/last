@@ -4,10 +4,6 @@ import type { SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 
 import type { PromptImage } from "@/lib/types";
 
-export async function* once(message: SDKUserMessage) {
-  yield message;
-}
-
 export function promptContent(
   text: string,
   images: PromptImage[],
@@ -22,11 +18,10 @@ export function promptContent(
   ];
 }
 
-export function chatPrompt(text: string, images: PromptImage[]) {
-  if (images.length === 0) return text;
-  return once({
+export function chatPrompt(text: string, images: PromptImage[]): SDKUserMessage {
+  return {
     message: { content: promptContent(text, images), role: "user" },
     parent_tool_use_id: null,
     type: "user",
-  });
+  };
 }
