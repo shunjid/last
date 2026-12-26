@@ -65,6 +65,7 @@ export function Sidebar({
   loadError,
   notify,
   onBrowseProjects,
+  onCreateWorkstream,
   onJump,
   onNewChat,
   onOpenMission,
@@ -78,6 +79,7 @@ export function Sidebar({
   loadError: string | null;
   notify: Notify;
   onBrowseProjects: () => void;
+  onCreateWorkstream: () => void;
   onJump: () => void;
   onNewChat: (workstreamId: string | null) => void;
   onOpenMission: () => void;
@@ -323,7 +325,14 @@ export function Sidebar({
                 Collapse all
               </button>
             )}
-            <button className={styles.collapseAll} onClick={() => setCreating(true)} type="button">
+            <button
+              className={styles.collapseAll}
+              onClick={() => {
+                onCreateWorkstream();
+                setCreating(true);
+              }}
+              type="button"
+            >
               + New
             </button>
           </div>
@@ -512,6 +521,7 @@ export function Sidebar({
         current={menuSession ? (state.assignments[menuSession.sessionId] ?? null) : null}
         newName={menuSession?.title ?? ""}
         onClose={() => setMenuAnchor(null)}
+        onCreate={onCreateWorkstream}
         onPick={(workstreamId) => {
           if (!menuSession) return;
           assignSession(menuSession.sessionId, workstreamId);

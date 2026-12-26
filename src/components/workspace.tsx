@@ -325,6 +325,7 @@ export function Workspace({
             setDrawerOpen(false);
             setPaletteOpen(true);
           }}
+          onCreateWorkstream={() => setDrawerOpen(false)}
           onJump={() => {
             setDrawerOpen(false);
             setPaletteOpen(true);
