@@ -247,7 +247,7 @@ export function Sidebar({
     <aside className={styles.root}>
       <div className={styles.top}>
         <div className={styles.brand}>
-          <Tooltip title="Open mission control">
+          <Tooltip title="Open mission control (⌘M)">
             <button className={styles.home} onClick={onOpenMission} type="button">
               <span className={styles.mark}>
                 <IconSparkles />

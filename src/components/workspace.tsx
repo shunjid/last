@@ -295,12 +295,15 @@ export function Workspace({
         event.preventDefault();
         if (compact) setDrawerOpen((value) => !value);
         else setRailHidden((value) => !value);
+      } else if (key === "m") {
+        event.preventDefault();
+        openView({ kind: "mission" });
       }
     }
 
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [compact, drawerOpen, paletteOpen, pickerOpen]);
+  }, [compact, drawerOpen, openView, paletteOpen, pickerOpen]);
 
   return (
     <div
