@@ -303,6 +303,15 @@ export function ThreadView({
     };
   }, [needle, target]);
 
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+  const toggleProgress = useCallback((key: string) => {
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  }, []);
+
   const running = view.phase === "connecting" || view.phase === "running";
   const activity = view.asks.length === 0 ? view.activity : null;
   const working = running || view.activity !== null;
@@ -448,9 +457,16 @@ export function ThreadView({
                           ) : (
                             <ReplyEntry
                               available={available}
-                              key={entry.reply.id}
+                              expanded={expanded.has(entry.reply.key)}
+                              key={entry.reply.key}
                               onOpen={setDeckAt}
+                              onToggle={toggleProgress}
                               reply={entry.reply}
+                              streaming={
+                                running && view.live && entry.reply.turns.includes(view.live)
+                                  ? view.live
+                                  : null
+                              }
                             />
                           ),
                         )
