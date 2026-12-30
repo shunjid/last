@@ -375,6 +375,7 @@ export type Prefs = {
   notify: boolean;
   agentRail: number;
   missionOpen: string[];
+  peekPane: number | null;
 };
 
 export type SharedState = {

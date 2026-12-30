@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { AGENT_RAIL_MAX, AGENT_RAIL_MIN } from "./shared-state";
+import { AGENT_RAIL_MAX, AGENT_RAIL_MIN, PEEK_PANE_MAX, PEEK_PANE_MIN } from "./shared-state";
 import {
   DEFAULT_MODE,
   IMAGE_MEDIA_TYPES,
@@ -147,6 +147,7 @@ export const PrefsPatchSchema = z.strictObject({
   missionOpen: MissionOpenSchema.optional(),
   model: z.string().min(1).max(200).optional(),
   notify: z.boolean().optional(),
+  peekPane: z.number().min(PEEK_PANE_MIN).max(PEEK_PANE_MAX).nullable().optional(),
   theme: ThemeModeSchema.optional(),
 });
 
@@ -231,6 +232,7 @@ export const StoredStateSchema = z.object({
       missionOpen: MissionOpenSchema.catch([]),
       model: z.string().catch("default"),
       notify: z.boolean().catch(false),
+      peekPane: z.number().min(PEEK_PANE_MIN).max(PEEK_PANE_MAX).nullable().catch(null),
       theme: ThemeModeSchema.catch("system"),
     })
     .catch({
@@ -239,6 +241,7 @@ export const StoredStateSchema = z.object({
       missionOpen: [],
       model: "default",
       notify: false,
+      peekPane: null,
       theme: "system",
     }),
   revision: z.number().int().nonnegative().catch(0),

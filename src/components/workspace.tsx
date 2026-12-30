@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 
 import { replaceUrl, useBackClose } from "@/client/back";
 import { migrateLocalStorage } from "@/client/migrate-local";
@@ -10,7 +10,8 @@ import { COMPACT_QUERY, useMediaQuery } from "@/client/use-media-query";
 import { useModels } from "@/client/use-models";
 import { useNotify } from "@/client/use-notify";
 import { useSessionList, type SessionListPush } from "@/client/use-session-list";
-import { useSharedState } from "@/client/shared-state";
+import { dispatch, useSharedState } from "@/client/shared-state";
+import { PEEK_PANE_MAX, PEEK_PANE_MIN } from "@/lib/shared-state";
 import { generalWorkstream, isGeneral } from "@/client/workstreams";
 import {
   DEFAULT_MODE,
@@ -115,6 +116,50 @@ export function Workspace({
 
   const board: BoardView | null = view.kind === "chat" ? returnTo : view;
   const peeking = view.kind === "chat" && returnTo !== null && peek && !compact;
+  const [dragPeek, setDragPeek] = useState<number | null>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const sessionRef = useRef<HTMLDivElement>(null);
+  const peekPct = dragPeek ?? shared.prefs.peekPane;
+
+  function clampPeek(value: number) {
+    return Math.min(PEEK_PANE_MAX, Math.max(PEEK_PANE_MIN, value));
+  }
+
+  function savePeek(next: number | null) {
+    const value = next === null ? null : Math.round(clampPeek(next));
+    setDragPeek(null);
+    if (value !== shared.prefs.peekPane) void dispatch({ op: "prefs", prefs: { peekPane: value } });
+  }
+
+  function currentPeek() {
+    const content = contentRef.current?.getBoundingClientRect();
+    const session = sessionRef.current?.getBoundingClientRect();
+    if (peekPct !== null || !content || !session) return peekPct ?? 50;
+    return (session.width / content.width) * 100;
+  }
+
+  function startPeekResize(event: PointerEvent<HTMLDivElement>) {
+    const content = contentRef.current;
+    if (!content) return;
+    event.preventDefault();
+    const handle = event.currentTarget;
+    handle.setPointerCapture(event.pointerId);
+    let latest = currentPeek();
+    const move = (moveEvent: globalThis.PointerEvent) => {
+      const rect = content.getBoundingClientRect();
+      latest = clampPeek(((rect.right - moveEvent.clientX) / rect.width) * 100);
+      setDragPeek(latest);
+    };
+    const up = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", up);
+      handle.removeEventListener("pointercancel", up);
+      savePeek(latest);
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", up);
+    handle.addEventListener("pointercancel", up);
+  }
 
   const backToBoard = useCallback(() => {
     if (returnTo) setView(returnTo);
@@ -344,6 +389,7 @@ export function Workspace({
 
       <div
         className={`${styles.content} ${view.kind === "chat" && board ? (peeking ? styles.peek : styles.full) : ""}`}
+        ref={contentRef}
       >
         {board && (
           <div className={styles.board} inert={view.kind === "chat" && !peeking}>
@@ -379,7 +425,32 @@ export function Workspace({
         )}
 
         {view.kind === "chat" && (
-          <div className={styles.session}>
+          <div
+            className={`${styles.session} ${dragPeek !== null ? styles.resizing : ""}`}
+            ref={sessionRef}
+            style={
+              peeking && peekPct !== null ? { flexBasis: `max(${peekPct}%, 440px)` } : undefined
+            }
+          >
+            {peeking && (
+              <div
+                aria-label="Resize the session pane"
+                aria-orientation="vertical"
+                aria-valuemax={PEEK_PANE_MAX}
+                aria-valuemin={PEEK_PANE_MIN}
+                aria-valuenow={peekPct === null ? undefined : Math.round(peekPct)}
+                className={styles.resizer}
+                onDoubleClick={() => savePeek(null)}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowLeft") savePeek(currentPeek() + 5);
+                  if (event.key === "ArrowRight") savePeek(currentPeek() - 5);
+                }}
+                onPointerDown={startPeekResize}
+                role="separator"
+                tabIndex={0}
+                title="Drag to resize. Double-click to reset"
+              />
+            )}
             <ChatPane
               attention={attention}
               home={home}

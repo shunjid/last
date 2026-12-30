@@ -42,6 +42,7 @@
 }
 
 .peek .session {
+  position: relative;
   flex: 0 0 max(50%, 440px);
   border-left: 1px solid var(--last-border-default);
   background: var(--last-bg-page);
@@ -123,4 +124,40 @@
   to {
     opacity: 1;
   }
+}
+
+.resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -5px;
+  z-index: 3;
+  width: 10px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.resizer::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 2px;
+  background: transparent;
+  transition: background var(--last-duration-sm) var(--last-ease-standard);
+}
+
+.resizer:hover::after,
+.resizer:focus-visible::after,
+.resizing > .resizer::after {
+  background: var(--last-border-accent);
+}
+
+.resizer:focus-visible {
+  outline: none;
+}
+
+.resizing {
+  user-select: none;
 }
