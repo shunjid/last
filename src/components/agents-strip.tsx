@@ -36,7 +36,7 @@ export function AgentsStrip({
     const latest = running.reduce((a, b) => (b.updatedAt > a.updatedAt ? b : a));
     return (
       <div className={styles.dock}>
-        <button className={styles.compact} onClick={() => onOpen(latest.id)} type="button">
+        <button className={styles.compact} onClick={onOverview} type="button">
           <span aria-hidden className={styles.pulse} />
           <span className={styles.headline}>{headline}</span>
           <span className={styles.action}>{latest.lastAction ?? latest.description}</span>
