@@ -460,8 +460,10 @@ function requeueSendingNow(entry: Entry) {
 
 export async function sendNow(entry: Entry, id: string) {
   const run = entry.run;
+  const remote = isBusy(entry) ? null : entry.serverRun;
+  const streamId = remote ? remote.streamId : run?.phase === "running" ? run.streamId : null;
   const item = entry.queue.find((queued) => queued.id === id);
-  if (!item || !run?.streamId || run.phase !== "running" || entry.sendingNow) return;
+  if (!item || !streamId || entry.sendingNow) return;
   entry.sendingNow = item;
   setQueue(
     entry,
@@ -471,9 +473,13 @@ export async function sendNow(entry: Entry, id: string) {
     await sendNowToSession({
       prompt: item.text,
       ...(item.images.length > 0 ? { images: item.images } : {}),
-      streamId: run.streamId,
+      streamId,
       ...(entry.sessionId ? { sessionId: entry.sessionId } : {}),
     });
+    if (remote && entry.sendingNow === item) {
+      entry.sendingNow = null;
+      snapshot(entry);
+    }
   } catch {
     if (entry.sendingNow !== item) return;
     requeueSendingNow(entry);

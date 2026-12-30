@@ -62,7 +62,7 @@ export function useChat(target: ChatTarget, onSessionCreated: (sessionId: string
   const busy = view.phase === "connecting" || view.phase === "running";
   const terminalBusy = view.activity?.source === "terminal";
   const serverBusy = view.activity?.source === "server";
-  const canSendNow = view.phase === "running" && sendingNow === null;
+  const canSendNow = (view.phase === "running" || serverBusy) && sendingNow === null;
 
   useEffect(() => {
     setOnCreated(entry, onSessionCreated);
