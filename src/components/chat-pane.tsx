@@ -188,7 +188,7 @@ export function ChatPane({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [readingOn, stoppable, stop]);
 
-  const title = detail?.title ?? summary?.title ?? "New chat";
+  const title = summary?.title ?? detail?.title ?? "New chat";
   const cwd = detail?.cwd ?? summary?.cwd ?? target.cwd;
   const branch = detail?.gitBranch ?? summary?.gitBranch ?? null;
   const identity = useMemo(() => ({ branch, cwd, title }), [branch, cwd, title]);

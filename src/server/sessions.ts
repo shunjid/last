@@ -1,11 +1,16 @@
 import "server-only";
 
-import { open, realpath, stat } from "node:fs/promises";
+import { mkdir, open, realpath, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { sep } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { StringDecoder } from "node:string_decoder";
 
-import { getSessionInfo, listSessions, type SDKSessionInfo } from "@anthropic-ai/claude-agent-sdk";
+import {
+  getSessionInfo,
+  listSessions,
+  renameSession,
+  type SDKSessionInfo,
+} from "@anthropic-ai/claude-agent-sdk";
 
 import { basename } from "@/lib/format";
 import type { ProjectSummary, SessionSummary } from "@/lib/types";
@@ -211,4 +216,14 @@ export async function fetchSessionMeta(sessionId: string): Promise<SessionMeta |
     sessionId,
     title: info?.customTitle || info?.summary || info?.firstPrompt || "Untitled session",
   };
+}
+
+export async function renameSessionTitle(sessionId: string, title: string): Promise<boolean> {
+  const file = await findTranscriptFile(sessionId);
+  if (!file) return false;
+  await renameSession(sessionId, title);
+  const sidecar = join(dirname(file), sessionId);
+  await mkdir(sidecar, { recursive: true });
+  await writeFile(join(sidecar, "custom-title.json"), JSON.stringify({ customTitle: title }));
+  return true;
 }

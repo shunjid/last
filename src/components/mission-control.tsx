@@ -62,6 +62,7 @@ function Row({
   selected,
   session,
   status,
+  workstream,
 }: {
   feed: boolean;
   meta: string;
@@ -69,6 +70,7 @@ function Row({
   selected: boolean;
   session: SessionSummary;
   status: Section;
+  workstream?: Workstream;
 }) {
   return (
     <button
@@ -85,10 +87,24 @@ function Row({
         <span className={`${styles.rowTitle} ${status === "recent" ? styles.rowTitleIdle : ""}`}>
           {session.title}
         </span>
-        {session.cwd && (
+        {(session.cwd || workstream) && (
           <span className={styles.repo}>
-            <IconFolder />
-            <span className={styles.repoName}>{session.project}</span>
+            {session.cwd && (
+              <>
+                <IconFolder />
+                <span className={styles.repoName}>{session.project}</span>
+              </>
+            )}
+            {workstream && (
+              <span className={styles.pill}>
+                <span
+                  aria-hidden
+                  className={styles.swatch}
+                  style={{ background: workstream.color }}
+                />
+                <span className={styles.repoName}>{workstream.name}</span>
+              </span>
+            )}
           </span>
         )}
       </span>
@@ -146,24 +162,21 @@ export function MissionControl({
       workstream: group.workstream,
     }))
     .filter((group) => group.sessions.length > 0);
-  const recentGroups: Group[] = groups
-    .map((group) => ({
-      sessions: group.sessions.filter(
-        (session) =>
-          now - session.lastModified <= RECENT_MS &&
-          statusOf(session, state, isRunning) !== "waiting" &&
-          statusOf(session, state, isRunning) !== "running",
-      ),
-      workstream: group.workstream,
-    }))
-    .filter((group) => group.sessions.length > 0)
-    .sort((a, b) => b.sessions[0].lastModified - a.sessions[0].lastModified);
+  const recent = groups
+    .flatMap((group) => group.sessions)
+    .filter(
+      (session) =>
+        now - session.lastModified <= RECENT_MS &&
+        statusOf(session, state, isRunning) !== "waiting" &&
+        statusOf(session, state, isRunning) !== "running",
+    )
+    .sort((a, b) => b.lastModified - a.lastModified);
   const workstreamOf = new Map<string, Workstream>();
   for (const group of groups) {
     for (const session of group.sessions) workstreamOf.set(session.sessionId, group.workstream);
   }
   const totals: Record<Section, number> = {
-    recent: recentGroups.reduce((sum, group) => sum + group.sessions.length, 0),
+    recent: recent.length,
     running: running.length,
     waiting: waiting.length,
   };
@@ -181,7 +194,10 @@ export function MissionControl({
       }))
       .filter((group) => group.sessions.length > 0);
   const shown = {
-    recent: only && only !== "recent" ? [] : narrow(recentGroups),
+    recent:
+      only && only !== "recent"
+        ? []
+        : recent.filter((session) => matches(session, workstreamOf.get(session.sessionId))),
     running: only && only !== "running" ? [] : narrow(runningGroups),
     waiting:
       only && only !== "waiting"
@@ -192,12 +208,7 @@ export function MissionControl({
   const isOpen = (key: string) => filtering || saved.has(key);
   const groupKeys = (section: Section, list: Group[]) =>
     list.map((group) => `${section}:${group.workstream.id}`);
-  const valid = new Set<string>([
-    ...groups.flatMap((group) => [
-      `running:${group.workstream.id}`,
-      `recent:${group.workstream.id}`,
-    ]),
-  ]);
+  const valid = new Set<string>(groups.map((group) => `running:${group.workstream.id}`));
   const save = (keys: string[]) =>
     void dispatch({ op: "prefs", prefs: { missionOpen: keys.filter((key) => valid.has(key)) } });
   const toggle = (key: string) => {
@@ -205,10 +216,9 @@ export function MissionControl({
     const current = currentShared().prefs.missionOpen;
     save(current.includes(key) ? current.filter((k) => k !== key) : [...current, key]);
   };
-  const expandAll = () =>
-    save([...groupKeys("running", runningGroups), ...groupKeys("recent", recentGroups)]);
+  const expandAll = () => save(groupKeys("running", runningGroups));
 
-  const row = (session: SessionSummary, status: Section, meta: string) => (
+  const row = (session: SessionSummary, status: Section, meta: string, workstream?: Workstream) => (
     <Row
       feed={status === "running" && fed.has(session.sessionId)}
       key={session.sessionId}
@@ -217,6 +227,7 @@ export function MissionControl({
       selected={session.sessionId === selectedId}
       session={session}
       status={status}
+      workstream={workstream}
     />
   );
   const workstreamGroups = (section: Section, list: Group[]) =>
@@ -380,8 +391,17 @@ export function MissionControl({
 
                 {shown.recent.length > 0 && (
                   <section>
-                    {label(styles.dotIdle, "Recent · idle", count(shown.recent), "last 2 days")}
-                    {workstreamGroups("recent", shown.recent)}
+                    {label(styles.dotIdle, "Recent · idle", shown.recent.length, "last 2 days")}
+                    <div className={styles.segment}>
+                      {shown.recent.map((session) =>
+                        row(
+                          session,
+                          "recent",
+                          relativeStamp(session.lastModified),
+                          workstreamOf.get(session.sessionId),
+                        ),
+                      )}
+                    </div>
                   </section>
                 )}
               </>

@@ -380,6 +380,31 @@
   font-size: 13px;
 }
 
+.pill {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 50%;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--last-surface-high);
+  font-family: var(--last-font-sans);
+  font-size: 11px;
+}
+
+.repo > .pill:first-child {
+  margin-left: 0;
+}
+
+.pill .swatch {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+}
+
 .rowOn .rowTitle,
 .rowOn .repo,
 .rowOn .sub {

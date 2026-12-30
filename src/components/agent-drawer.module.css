@@ -103,51 +103,6 @@
   height: var(--last-tap);
 }
 
-.tabs {
-  display: flex;
-  flex: none;
-  gap: 6px;
-  padding: 8px 14px;
-  overflow-x: auto;
-  border-bottom: 1px solid var(--last-border-secondary);
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-}
-
-.tab {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  max-width: 200px;
-  min-height: 30px;
-  padding: 0 12px;
-  border: 1px solid var(--last-border-default);
-  border-radius: var(--last-radius-full);
-  background: none;
-  color: var(--last-fg-secondary);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.tab.on {
-  border-color: var(--last-bg-primary-container);
-  background: var(--last-bg-primary-container);
-  color: var(--last-fg-primary-container);
-}
-
-.tab:focus-visible {
-  outline: 2px solid var(--last-border-focus);
-  outline-offset: 1px;
-}
-
-.tabLabel {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .dot {
   flex: none;
   width: 6px;
@@ -236,10 +191,6 @@
 }
 
 @media (pointer: coarse) {
-  .tab {
-    min-height: var(--last-tap);
-  }
-
   .prompt summary {
     padding: 10px 0;
   }
@@ -338,6 +289,21 @@
 .seg button:focus-visible {
   outline: 2px solid var(--last-border-focus);
   outline-offset: -2px;
+}
+
+@media (max-width: 600px) {
+  .head {
+    flex-wrap: wrap;
+  }
+
+  .seg {
+    flex: 0 0 100%;
+    order: 1;
+  }
+
+  .seg button {
+    flex: 1;
+  }
 }
 
 .agentHead {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 
 import { getStats } from "@/client/api";
 import { cost, tokens } from "@/lib/format";
@@ -76,7 +76,9 @@ export function StatsCard({ active }: { active: boolean }) {
         {tiles.map((tile) => (
           <div className={styles.tile} key={tile.label}>
             <dt className={styles.label}>{tile.label}</dt>
-            <dd className={styles.value}>{tile.value}</dd>
+            <dd className={styles.value} style={{ "--chars": tile.value.length } as CSSProperties}>
+              {tile.value}
+            </dd>
           </div>
         ))}
       </dl>

@@ -274,7 +274,6 @@ export function AgentDrawer({
   const [dragPct, setDragPct] = useState<number | null>(null);
   const [mode, setMode] = useState<Mode>("tree");
   const rootRef = useRef<HTMLElement>(null);
-  const chipsRef = useRef<HTMLDivElement>(null);
   const pct = dragPct ?? saved;
 
   useBackClose(true, agentId ? onBack : onClose);
@@ -291,12 +290,6 @@ export function AgentDrawer({
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [onClose]);
-
-  useEffect(() => {
-    chipsRef.current
-      ?.querySelector<HTMLElement>("[aria-selected='true']")
-      ?.scrollIntoView({ block: "nearest", inline: "center" });
-  }, [agentId]);
 
   function saveWidth(next: number) {
     const clamped = Math.round(Math.min(AGENT_RAIL_MAX, Math.max(AGENT_RAIL_MIN, next)));
@@ -395,7 +388,7 @@ export function AgentDrawer({
             </div>
           </>
         )}
-        <span className={styles.spacer} />
+        {agentId && <span className={styles.spacer} />}
         {!agentId && (
           <div aria-label="View" className={styles.seg} role="tablist">
             <button
@@ -446,27 +439,6 @@ export function AgentDrawer({
         </div>
       ) : (
         <>
-          {agents.length > 1 && (
-            <div aria-label="Agents" className={styles.tabs} ref={chipsRef} role="tablist">
-              {ordered(agents).map(({ agent, level }) => (
-                <button
-                  aria-selected={agent.id === agentId}
-                  className={`${styles.tab} ${agent.id === agentId ? styles.on : ""}`}
-                  key={agent.id}
-                  onClick={() => onSelect(agent.id)}
-                  role="tab"
-                  title={[agent.agentType, agent.model].filter(Boolean).join(" · ")}
-                  type="button"
-                >
-                  <Dot state={agentState(agent, active, now)} />
-                  <span className={styles.tabLabel}>
-                    {level > 0 ? "↳ " : ""}
-                    {agent.description}
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
           <div className={styles.agentHead}>
             <span className={`${styles.glyph} ${state === "running" ? styles.live : ""}`}>
               <IconSubAgent fontSize="small" />

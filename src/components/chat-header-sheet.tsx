@@ -17,6 +17,7 @@ import {
   IconFolder,
   IconLayerGroup,
   IconMessages,
+  IconPen,
   IconPin,
   IconPinOutlined,
   IconQuestionAnswer,
@@ -67,6 +68,7 @@ export function ChatHeaderSheet({
   onOpenFind,
   onOpenPalette,
   onOpenSideQuestions,
+  onRename,
   onTogglePin,
   onToggleCards,
   onToggleReading,
@@ -89,6 +91,7 @@ export function ChatHeaderSheet({
   onOpenFind?: () => void;
   onOpenPalette: () => void;
   onOpenSideQuestions?: () => void;
+  onRename: () => void;
   onTogglePin: () => void;
   onToggleCards?: () => void;
   onToggleReading?: () => void;
@@ -222,6 +225,7 @@ export function ChatHeaderSheet({
             onClick={run(onTogglePin)}
           />
         )}
+        {sessionId && <Action icon={<IconPen />} label="Rename" onClick={run(onRename)} />}
         <Action icon={<IconRefresh />} label="Refresh" onClick={() => window.location.reload()} />
       </div>
 

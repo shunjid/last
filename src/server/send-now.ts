@@ -6,25 +6,22 @@ import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 
 import type { PromptImage } from "@/lib/types";
 
-import { once, promptContent } from "./prompt";
+import { promptContent } from "./prompt";
 import type { StreamState } from "./registries";
 
 export function injectNow(state: StreamState, text: string, images: PromptImage[]): boolean {
-  const runner = state.runner;
-  if (!runner || state.stopped || state.sendNow) return false;
+  const turn = state.turn;
+  if (!turn || state.stopped || state.sendNow) return false;
   const uuid = randomUUID();
+  const pushed = turn.push({
+    message: { content: promptContent(text, images), role: "user" },
+    parent_tool_use_id: null,
+    priority: "now",
+    type: "user",
+    uuid,
+  });
+  if (!pushed) return false;
   state.sendNow = { images: images.map((image) => image.mediaType), text, uuid };
-  void runner
-    .streamInput(
-      once({
-        message: { content: promptContent(text, images), role: "user" },
-        parent_tool_use_id: null,
-        priority: "now",
-        type: "user",
-        uuid,
-      }),
-    )
-    .catch(() => undefined);
   return true;
 }
 

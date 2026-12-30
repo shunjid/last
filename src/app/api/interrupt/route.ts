@@ -1,6 +1,7 @@
 import { jsonError, jsonOk, readJson } from "@/lib/http";
 import { InterruptBodySchema } from "@/lib/schemas";
 import { registries } from "@/server/registries";
+import { stopTurn } from "@/server/stop-turn";
 import { stopOrphan, watchOrphans } from "@/server/turn-processes";
 
 export const runtime = "nodejs";
@@ -21,15 +22,6 @@ export async function POST(request: Request) {
     return jsonError(404, "no turn is running for that session");
   }
 
-  state.stopped = true;
-  const runner = state.runner;
-  if (!runner) return jsonOk({ ok: true });
-
-  try {
-    await runner.interrupt();
-  } catch (error) {
-    console.error("[last:interrupt]", error);
-    return jsonError(500, "could not interrupt that turn");
-  }
+  stopTurn(state);
   return jsonOk({ ok: true });
 }

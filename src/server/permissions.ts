@@ -47,6 +47,7 @@ export function openStream(cwd: string, mode: PermissionMode): StreamState {
     startedAt: Date.now(),
     stopped: false,
     streamId,
+    turn: null,
   };
   registries.streams.set(streamId, state);
   return state;

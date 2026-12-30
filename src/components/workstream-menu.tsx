@@ -20,6 +20,7 @@ export function WorkstreamMenu({
   current,
   newName = "",
   onClose,
+  onCreate,
   onPick,
   session,
 }: {
@@ -27,6 +28,7 @@ export function WorkstreamMenu({
   current: string | null;
   newName?: string;
   onClose: () => void;
+  onCreate?: () => void;
   onPick: (workstreamId: string | null) => void;
   session?: {
     done: boolean;
@@ -85,6 +87,7 @@ export function WorkstreamMenu({
           className={styles.item}
           onClick={() => {
             onClose();
+            onCreate?.();
             setCreating(true);
           }}
         >

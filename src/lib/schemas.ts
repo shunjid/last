@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { AGENT_RAIL_MAX, AGENT_RAIL_MIN } from "./shared-state";
+import { AGENT_RAIL_MAX, AGENT_RAIL_MIN, PEEK_PANE_MAX, PEEK_PANE_MIN } from "./shared-state";
 import {
   DEFAULT_MODE,
   IMAGE_MEDIA_TYPES,
@@ -14,6 +14,10 @@ export const MAX_PROMPT_CHARS = 100_000;
 export const MAX_CHAT_BODY_CHARS = 10_000_000;
 
 export const SessionIdSchema = z.uuid();
+
+export const SessionRenameSchema = z.strictObject({
+  title: z.string().trim().min(1).max(200),
+});
 
 export const PermissionModeSchema = z.enum([
   "default",
@@ -78,7 +82,7 @@ export const PermissionDecisionSchema = z.strictObject({
 
 export const QuestionDecisionSchema = z.discriminatedUnion("decision", [
   z.strictObject({
-    answers: z.record(z.string().min(1).max(200), z.string().min(1).max(4000)),
+    answers: z.record(z.string().min(1), z.string().min(1).max(4000)),
     decision: z.literal("answer"),
     requestId: z.uuid(),
     streamId: z.uuid(),
@@ -143,6 +147,7 @@ export const PrefsPatchSchema = z.strictObject({
   missionOpen: MissionOpenSchema.optional(),
   model: z.string().min(1).max(200).optional(),
   notify: z.boolean().optional(),
+  peekPane: z.number().min(PEEK_PANE_MIN).max(PEEK_PANE_MAX).nullable().optional(),
   theme: ThemeModeSchema.optional(),
 });
 
@@ -227,6 +232,7 @@ export const StoredStateSchema = z.object({
       missionOpen: MissionOpenSchema.catch([]),
       model: z.string().catch("default"),
       notify: z.boolean().catch(false),
+      peekPane: z.number().min(PEEK_PANE_MIN).max(PEEK_PANE_MAX).nullable().catch(null),
       theme: ThemeModeSchema.catch("system"),
     })
     .catch({
@@ -235,6 +241,7 @@ export const StoredStateSchema = z.object({
       missionOpen: [],
       model: "default",
       notify: false,
+      peekPane: null,
       theme: "system",
     }),
   revision: z.number().int().nonnegative().catch(0),

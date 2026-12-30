@@ -25,6 +25,7 @@ import { answersSendNow } from "@/server/send-now";
 import { invalidateCwdAllowlist, resolveChatCwd } from "@/server/sessions";
 import { settingSourcesFor } from "@/server/settings";
 import { applyStateOp, forgetTurn, rememberTurn, workstreamPrompt } from "@/server/state";
+import { TurnInput } from "@/server/turn-input";
 import { orphanRun, spawnTurnProcess, watchOrphans } from "@/server/turn-processes";
 
 export const runtime = "nodejs";
@@ -151,8 +152,10 @@ export async function POST(request: Request) {
 
       const run = async () => {
         if (state.stopped) return;
-        const runner = query({ options, prompt: chatPrompt(prompt, images) });
+        const turn = new TurnInput(chatPrompt(prompt, images));
+        const runner = query({ options, prompt: turn.messages() });
         state.runner = runner;
+        state.turn = turn;
         try {
           for await (const message of runner as AsyncIterable<SDKMessage>) {
             const pending = state.sendNow;
@@ -163,6 +166,7 @@ export async function POST(request: Request) {
             } else if (pending && message.type === "result" && message.is_error) {
               continue;
             }
+            turn.observe(message, state.sendNow !== null);
             for (const frame of mapper.map(message)) {
               if (frame.t === "init") {
                 liveSessionId = frame.sessionId;
@@ -191,9 +195,11 @@ export async function POST(request: Request) {
           }
         } catch (error) {
           const text = String((error as Error)?.message ?? error);
-          if (!text.startsWith("Claude Code returned an error result:")) {
+          if (!state.stopped && !text.startsWith("Claude Code returned an error result:")) {
             send({ message: text, t: "error" });
           }
+        } finally {
+          turn.close();
         }
       };
 

@@ -40,7 +40,14 @@ No pull request may add a way to expose the port. No host flag, no environment v
 option, no proxy helper. LAST has no authentication, and it can run Bash as you. Binding anything
 other than the loopback address turns it into a remote shell.
 
+The one proxy in the repository is the Caddy site that `scripts/setup.sh` writes for
+`http://last.localhost`. It is bound to `127.0.0.1` and `::1`, so it is reachable only from your own
+machine. Keep it that way.
+
 ## Scripts
+
+`scripts/setup.sh` and `scripts/last-init.sh` are the macOS setup described in the README. The npm
+scripts are:
 
 | Script                 | What it does                                          |
 | ---------------------- | ----------------------------------------------------- |

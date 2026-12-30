@@ -117,6 +117,17 @@ button.row:focus-visible {
   color: var(--last-fg-tertiary);
 }
 
+.open {
+  transform: rotate(90deg);
+}
+
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+}
+
 .task .title {
   display: -webkit-box;
   -webkit-box-orient: vertical;

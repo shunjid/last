@@ -5,6 +5,8 @@ export const SCHEME_KEY = "last-server-color-scheme";
 
 export const AGENT_RAIL_MIN = 25;
 export const AGENT_RAIL_MAX = 80;
+export const PEEK_PANE_MIN = 30;
+export const PEEK_PANE_MAX = 85;
 
 export const MAX_PINS = 200;
 export const MAX_WORKSTREAMS = 200;
@@ -32,6 +34,7 @@ export const EMPTY_STATE: SharedState = {
     missionOpen: [],
     model: DEFAULT_MODEL,
     notify: false,
+    peekPane: null,
     theme: "system",
   },
   revision: 0,
