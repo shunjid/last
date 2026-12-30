@@ -78,7 +78,7 @@ export const PermissionDecisionSchema = z.strictObject({
 
 export const QuestionDecisionSchema = z.discriminatedUnion("decision", [
   z.strictObject({
-    answers: z.record(z.string().min(1).max(200), z.string().min(1).max(4000)),
+    answers: z.record(z.string().min(1), z.string().min(1).max(4000)),
     decision: z.literal("answer"),
     requestId: z.uuid(),
     streamId: z.uuid(),
