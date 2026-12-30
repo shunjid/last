@@ -8,12 +8,14 @@ import { userText } from "./find";
 export type Reply = {
   cards: string[] | null;
   id: string;
+  key: string;
   live: boolean;
   prompt: string;
   text: string;
   timestamp: string | null;
   tools: number;
   turnIds: string[];
+  turns: Turn[];
 };
 
 export type CardsEntry = { kind: "item"; item: ThreadItem } | { kind: "reply"; reply: Reply };
@@ -32,7 +34,7 @@ function cardsOf(text: string): string[] | null {
   return cards;
 }
 
-function finish(draft: Draft, live: boolean): Reply {
+function finish(draft: Draft, key: string, live: boolean): Reply {
   let text = "";
   let tools = 0;
   for (const turn of draft.turns) {
@@ -44,12 +46,14 @@ function finish(draft: Draft, live: boolean): Reply {
   return {
     cards: live || !text ? null : cardsOf(text),
     id: draft.id,
+    key,
     live,
     prompt: draft.prompt,
     text,
     timestamp: draft.turns.find((turn) => turn.timestamp)?.timestamp ?? null,
     tools,
     turnIds: draft.turns.map((turn) => turn.id),
+    turns: draft.turns,
   };
 }
 
@@ -90,11 +94,14 @@ export function collectReplies(
   if (working) current = open(current, `live-${lastUser ?? "start"}`);
 
   const tail = working ? current : null;
-  return order.map((entry) =>
-    entry.kind === "item"
-      ? entry
-      : { kind: "reply", reply: finish(entry.draft, entry.draft === tail) },
-  );
+  const asked = new Map<string, number>();
+  return order.map((entry) => {
+    if (entry.kind === "item") return entry;
+    const { draft } = entry;
+    const nth = asked.get(draft.prompt) ?? 0;
+    asked.set(draft.prompt, nth + 1);
+    return { kind: "reply", reply: finish(draft, `${nth}:${draft.prompt}`, draft === tail) };
+  });
 }
 
 export function replyPreview(text: string): string {

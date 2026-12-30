@@ -4,13 +4,14 @@ import CircularProgress from "@mui/material/CircularProgress";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 
 import { type Reply, replyPreview, taskCards } from "@/client/replies";
-import type { TaskNotice } from "@/lib/types";
+import type { TaskNotice, Turn } from "@/lib/types";
 
 import { IconCards, IconChevronRight, IconLayerGroup, IconNotes } from "./icons";
 import { Markdown } from "./markdown";
 import styles from "./reply-row.module.css";
 import { TimeStamp } from "./time-stamp";
 import { TASK_KINDS, TASK_STATUS, usageParts } from "./task-card";
+import { TurnBubble } from "./turn-bubble";
 
 function toolCount(tools: number): string {
   return `${tools} tool call${tools === 1 ? "" : "s"}`;
@@ -75,9 +76,48 @@ function ShortReply({
   );
 }
 
+function ProgressRow({
+  onToggle,
+  open,
+  reply,
+}: {
+  onToggle: (key: string) => void;
+  open: boolean;
+  reply: Reply;
+}) {
+  const hint = open ? "tap to hide" : "tap to see progress";
+  const so = reply.live ? " so far" : "";
+
+  return (
+    <button
+      aria-expanded={open}
+      className={`${styles.row} ${reply.live ? styles.working : ""}`}
+      onClick={() => onToggle(reply.key)}
+      type="button"
+    >
+      <span className={styles.glyph}>
+        {reply.live ? <CircularProgress size={16} /> : <IconLayerGroup />}
+      </span>
+      <span className={styles.text}>
+        <span className={`${styles.title} ${reply.live ? styles.shimmer : ""}`}>
+          {reply.live ? "Claude is working…" : "Progress"}
+        </span>
+        <span className={styles.meta}>
+          {reply.tools > 0 ? `${toolCount(reply.tools)}${so} · ` : ""}
+          {hint}
+        </span>
+      </span>
+      <IconChevronRight className={`${styles.chevron} ${open ? styles.open : ""}`} />
+    </button>
+  );
+}
+
 function sameReply(a: Reply, b: Reply): boolean {
   return (
     a.id === b.id &&
+    a.key === b.key &&
+    a.turns.length === b.turns.length &&
+    a.turns.every((turn, index) => turn === b.turns[index]) &&
     a.text === b.text &&
     a.tools === b.tools &&
     a.live === b.live &&
@@ -89,28 +129,31 @@ function sameReply(a: Reply, b: Reply): boolean {
 export const ReplyEntry = memo(
   function ReplyEntry({
     available,
+    expanded,
     onOpen,
+    onToggle,
     reply,
+    streaming,
   }: {
     available: number;
+    expanded: boolean;
     onOpen: (id: string) => void;
+    onToggle: (key: string) => void;
     reply: Reply;
+    streaming: Turn | null;
   }) {
-    if (reply.live) {
+    if (expanded) {
       return (
-        <div className={`${styles.row} ${styles.working}`}>
-          <span className={styles.glyph}>
-            <CircularProgress size={16} />
-          </span>
-          <span className={styles.text}>
-            <span className={`${styles.title} ${styles.shimmer}`}>Claude is working…</span>
-            <span className={styles.meta}>
-              {reply.tools > 0 ? `${toolCount(reply.tools)} so far · ` : ""}opens when it finishes
-            </span>
-          </span>
+        <div className={styles.progress}>
+          <ProgressRow onToggle={onToggle} open reply={reply} />
+          {reply.turns.map((turn, index) => (
+            <TurnBubble key={index} live={turn === streaming} turn={turn} />
+          ))}
         </div>
       );
     }
+
+    if (reply.live) return <ProgressRow onToggle={onToggle} open={false} reply={reply} />;
 
     return (
       <div className={styles.entry}>
@@ -128,7 +171,13 @@ export const ReplyEntry = memo(
       </div>
     );
   },
-  (a, b) => a.available === b.available && a.onOpen === b.onOpen && sameReply(a.reply, b.reply),
+  (a, b) =>
+    a.available === b.available &&
+    a.expanded === b.expanded &&
+    a.onOpen === b.onOpen &&
+    a.onToggle === b.onToggle &&
+    a.streaming === b.streaming &&
+    sameReply(a.reply, b.reply),
 );
 
 export const TaskRow = memo(function TaskRow({
