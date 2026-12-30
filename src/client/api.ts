@@ -41,6 +41,15 @@ export async function getSessionDetail(sessionId: string, signal?: AbortSignal) 
   return unwrap<SessionDetail>(response);
 }
 
+export async function renameSessionTitle(sessionId: string, title: string) {
+  const response = await fetch(`/api/sessions/${sessionId}`, {
+    body: JSON.stringify({ title }),
+    headers: JSON_HEADERS,
+    method: "PATCH",
+  });
+  return unwrap<{ ok: true; title: string }>(response);
+}
+
 export async function getAgentThread(sessionId: string, agentId: string, signal?: AbortSignal) {
   const response = await fetch(`/api/sessions/${sessionId}/agents/${encodeURIComponent(agentId)}`, {
     headers: JSON_HEADERS,

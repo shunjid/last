@@ -32,6 +32,7 @@ import {
   IconLayerGroup,
   IconMessages,
   IconMore,
+  IconPen,
   IconPin,
   IconPinOutlined,
   IconReading,
@@ -41,6 +42,7 @@ import {
   IconSidebar,
   IconSubAgent,
 } from "./icons";
+import { RenameSessionDialog } from "./rename-session-dialog";
 import { THEME_OPTIONS, ThemeToggle } from "./theme-toggle";
 import { WorkstreamMenu } from "./workstream-menu";
 
@@ -134,6 +136,7 @@ export function ChatHeader({
   const phone = useMediaQuery(PHONE_QUERY);
   const compact = useMediaQuery(COMPACT_QUERY);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [renaming, setRenaming] = useState(false);
   const sheetShown = phone && sheetOpen;
   const { mode, setMode } = useColorScheme();
   const currentMode = mode ?? "system";
@@ -465,6 +468,18 @@ export function ChatHeader({
             {pinned ? "Unpin this session" : "Pin this session"}
           </MenuItem>
         )}
+        {sessionId && (
+          <MenuItem
+            className={styles.menuItem}
+            onClick={() => {
+              setMenuAnchor(null);
+              setRenaming(true);
+            }}
+          >
+            <IconPen />
+            Rename this session
+          </MenuItem>
+        )}
         <MenuItem
           className={styles.menuItem}
           onClick={() => {
@@ -511,6 +526,7 @@ export function ChatHeader({
         onOpenFind={onOpenFind}
         onOpenPalette={onOpenPalette}
         onOpenSideQuestions={onOpenSideQuestions}
+        onRename={() => setRenaming(true)}
         onToggleCards={onToggleCards}
         onTogglePin={() => {
           if (sessionId) togglePin(sessionId);
@@ -522,6 +538,14 @@ export function ChatHeader({
         title={title}
         workstream={workstream}
       />
+
+      {renaming && sessionId && (
+        <RenameSessionDialog
+          initialTitle={title}
+          onClose={() => setRenaming(false)}
+          sessionId={sessionId}
+        />
+      )}
     </header>
   );
 }

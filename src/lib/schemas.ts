@@ -15,6 +15,10 @@ export const MAX_CHAT_BODY_CHARS = 10_000_000;
 
 export const SessionIdSchema = z.uuid();
 
+export const SessionRenameSchema = z.strictObject({
+  title: z.string().trim().min(1).max(200),
+});
+
 export const PermissionModeSchema = z.enum([
   "default",
   "acceptEdits",
